@@ -99,17 +99,10 @@
     }
 
     .logo {
-      width: 44px;
-      height: 44px;
-      display: grid;
-      place-items: center;
-      border-radius: 14px;
-      color: #fff;
-      background: linear-gradient(180deg, #5de1ff, #1399d8);
-      box-shadow: 0 0 28px rgba(56, 207, 255, 0.32);
-      font-size: 28px;
-      font-weight: 900;
-      line-height: 1;
+      width: 72px;
+      height: 54px;
+      display: block;
+      flex-shrink: 0;
     }
 
     .nav-actions {
@@ -216,13 +209,6 @@
       color: var(--muted);
       font-size: clamp(17px, 2.4vw, 21px);
       line-height: 1.75;
-    }
-
-    .hero-actions {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 12px;
-      margin-top: 30px;
     }
 
     .trust-row {
@@ -489,21 +475,6 @@
       font-weight: 900;
     }
 
-    .footer {
-      border-top: 1px solid rgba(94, 214, 255, 0.12);
-      padding: 28px 0;
-      color: var(--muted);
-      font-size: 14px;
-    }
-
-    .footer-inner {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 16px;
-      flex-wrap: wrap;
-    }
-
     @media (max-width: 980px) {
       .hero,
       .download-panel {
@@ -574,7 +545,9 @@
   <nav class="nav">
     <div class="shell nav-inner">
       <a class="brand" href="#top" aria-label="Head Up home">
-        <span class="logo">↑</span>
+        <svg class="logo" viewBox="141 52 437 327" role="img" aria-label="Angle Zero logo">
+          <image href="assets/angle-zero-logo.png" width="754" height="438" />
+        </svg>
         <span>Head Up</span>
       </a>
       <div class="nav-actions">
@@ -602,10 +575,6 @@
         <p class="hero-copy" data-i18n="heroCopy">
           Head Up 使用 MediaPipe Edge AI 與 CameraX，即時偵測頭部前傾、肩膀平衡與螢幕距離。當姿勢不良持續發生時，App 會以紅框、震動與 Vision Dragon 提醒，並把資料記錄成可理解的守護報表。
         </p>
-        <div class="hero-actions">
-          <a class="button primary" href="#pilot" data-i18n="pilotCta">目前僅開放內測</a>
-          <a class="button" href="https://github.com/AngleZero-collab/Head-Up" data-i18n="viewGithub">查看 GitHub 專案</a>
-        </div>
         <div class="trust-row">
           <div class="trust-item">
             <b>25°</b>
@@ -728,13 +697,6 @@
     </section>
   </main>
 
-  <footer class="footer">
-    <div class="shell footer-inner">
-      <span>Head Up Demo MVP</span>
-      <span data-i18n="footerTech">使用 Kotlin、CameraX、MediaPipe 與 FastAPI 打造</span>
-    </div>
-  </footer>
-
   <script>
     const copy = {
       "zh-Hant": {
@@ -747,8 +709,6 @@
         eyebrow: "AI 姿勢與護眼守護 Demo",
         heroTitle: "讓孩子讀書時抬頭一點",
         heroCopy: "Head Up 使用 MediaPipe Edge AI 與 CameraX，即時偵測頭部前傾、肩膀平衡與螢幕距離。當姿勢不良持續發生時，App 會以紅框、震動與 Vision Dragon 提醒，並把資料記錄成可理解的守護報表。",
-        pilotCta: "目前僅開放內測",
-        viewGithub: "查看 GitHub 專案",
         trustAngle: "姿勢不良角度判斷門檻",
         trustDebounce: "連續不良姿勢才觸發紅框警戒",
         trustAi: "角速度追蹤，提前提醒低頭趨勢",
@@ -780,8 +740,7 @@
         notice: "本 Demo 以教育宣導與姿勢輔助提醒為目的，不取代專業醫療診斷；若有眼睛或頸椎不適，請諮詢專業醫師。",
         pilotTitle: "目前僅開放內測",
         pilotCopy: "Head Up 目前仍在內部測試與實機校準階段，公開下載入口暫時關閉。測試版本會透過團隊指定管道提供給內測成員。",
-        pilotBadge: "Internal testing only",
-        footerTech: "使用 Kotlin、CameraX、MediaPipe 與 FastAPI 打造"
+        pilotBadge: "Internal testing only"
       },
       en: {
         title: "Head Up | AI Posture Protection Demo",
@@ -793,8 +752,6 @@
         eyebrow: "AI posture and eye-care demo",
         heroTitle: "Safer study posture, in real time",
         heroCopy: "Head Up uses MediaPipe Edge AI and CameraX to track forward head tilt, shoulder balance, and screen distance in real time. When risky posture continues, the app warns with a red frame, vibration, and Vision Dragon, then turns the data into a clear protection dashboard.",
-        pilotCta: "Internal testing only",
-        viewGithub: "View GitHub Project",
         trustAngle: "Poor-posture angle threshold",
         trustDebounce: "Red frame appears after continuous risky posture",
         trustAi: "Angular velocity tracking predicts posture collapse",
@@ -826,8 +783,7 @@
         notice: "This demo is for education and posture-assist reminders only. It does not replace professional medical diagnosis. Please consult a clinician for eye or neck discomfort.",
         pilotTitle: "Internal testing only",
         pilotCopy: "Head Up is currently in internal testing and real-device calibration, so public download access is temporarily closed. Test builds are shared only through the team’s designated pilot channel.",
-        pilotBadge: "Internal testing only",
-        footerTech: "Built with Kotlin, CameraX, MediaPipe and FastAPI"
+        pilotBadge: "Internal testing only"
       }
     };
 
