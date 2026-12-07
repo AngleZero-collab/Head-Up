@@ -1,5 +1,11 @@
 # Head Up website updates
 
+## 2026-12-08 — Pages publication retry fix
+
+- The first deployment could not find the newly uploaded artifact; a retry then found two artifacts with the same name.
+- Give each workflow run/attempt its own artifact name and use that exact name for deployment. Allow 10 seconds for GitHub artifact indexing after upload.
+- Keep the existing deployment branch, permissions, and website content unchanged.
+
 ## 2026-12-08 — Angle Zero branding and page cleanup
 
 - Replace the navigation arrow icon with the supplied transparent Angle Zero logo. The original PNG is preserved; the SVG viewport excludes its empty margins.
