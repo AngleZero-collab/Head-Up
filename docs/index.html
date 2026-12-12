@@ -78,14 +78,16 @@
           <path d="M1075 690 1033 493Q1053 488 1075 489Z" fill="#42ffe0" fill-opacity=".21"/>
           <path d="M1033 493Q1053 488 1075 489" stroke="#76ffea" stroke-width="3"/>
           <path d="m1001 341 163-125h62" stroke="#9cfff6" stroke-opacity=".8" stroke-width="2"/>
-          <path d="M831 372 192 689" stroke="#9dfff3" stroke-dasharray="7 9" stroke-opacity=".83" stroke-width="2"/>
-          <circle cx="831" cy="372" r="6" fill="#a7fff5"/>
-          <circle cx="192" cy="689" r="6" fill="#a7fff5"/>
+          <g class="sightline">
+            <path d="M831 372 192 689" stroke="#9dfff3" stroke-dasharray="7 9" stroke-opacity=".83" stroke-width="2"/>
+            <circle cx="831" cy="372" r="6" fill="#a7fff5"/>
+            <circle cx="192" cy="689" r="6" fill="#a7fff5"/>
+          </g>
           <use href="#point" x="1001" y="341"/><use href="#point" x="1075" y="690"/>
         </svg>
         <span class="reading tilt">12°</span>
         <span class="reading distance">45 <span>cm</span></span>
-        <span class="good"><i></i><span data-text="good">姿勢良好</span></span>
+        <span class="good"><i></i><span data-text="banner">姿勢良好</span></span>
       </div>
       <div class="wrap intro">
         <div class="eyebrow"><span data-text="tagline">AI 姿勢偵測與護眼提醒</span></div>
@@ -141,14 +143,16 @@
             <rect width="600" height="312" fill="url(#grid)"/>
             <path d="M0 280H600" stroke="#426078" stroke-width="2"/>
             <g id="screen" stroke="#b5cede" stroke-width="3">
-              <path d="M-33 280h70m-35 0v-40l-22-31" />
-              <rect x="-38" y="110" height="135" width="13" rx="6" fill="#334b61" transform="rotate(-20 0 177)"/>
-              <path d="m-18 158 15 40" stroke="currentColor" stroke-width="4"/>
+              <path d="M-33 280h70m-35 0v-34l18-13" />
+              <rect x="-10" y="110" height="135" width="13" rx="6" fill="#334b61" transform="rotate(-20 0 177)"/>
+              <path d="M6 154v49" transform="rotate(-20 0 177)" stroke="currentColor" stroke-width="4"/>
             </g>
             <path d="M454 59V264" stroke="#81a1bc" stroke-width="2" stroke-dasharray="5 7"/>
+            <path id="torso" fill="#152b3e" stroke="#aacade" stroke-width="2.8"/>
+            <path d="M452 219 417 262M417 192Q448 225 485 186" stroke="#7491aa" stroke-width="2.8"/>
             <g id="person" stroke-width="2.8">
-              <path d="M417 311v-47q-5 12-35 16h-86l-12-10q8-9 26-10h64l26-57q6-12 20-15l9-5v-25l-18 1q-8 0-8-8v-15l-12-3 11-21q-3-20 7-36 19-31 59-23 42 9 40 54-1 21-23 40v36q40 13 40 61v67" fill="#152b3e" stroke="#aacade"/>
-              <path d="M401 103q22-2 38-20 8 20 13 22c20-9 23 20 6 22m-38 61q32 17 65-5m-35 39-33 42" stroke="#7491aa"/>
+              <path d="M429 159h-18q-8 0-8-8v-15l-12-3 11-21q-3-20 7-36 19-31 59-23 42 9 40 54-1 21-23 40" fill="#152b3e" stroke="#aacade"/>
+              <path d="M401 103q22-2 38-20 8 20 13 22c20-9 23 20 6 22" stroke="#7491aa"/>
               <circle cx="414" cy="114" r="4" fill="#efffff"/>
             </g>
             <g stroke="currentColor" stroke-width="2.5">
@@ -158,9 +162,9 @@
               <circle id="ear" r="6" fill="#071420"/>
               <circle cx="454" cy="210" r="6" fill="#071420"/>
             </g>
-            <g fill="currentColor" font-family="system-ui,sans-serif" font-size="19" font-weight="600">
+            <g fill="currentColor" font-family="system-ui,sans-serif" font-size="21" font-weight="600">
               <text id="sim-distance" text-anchor="middle"></text>
-              <text x="467" y="170" id="sim-angle"></text>
+              <text x="519" y="158" id="sim-angle"></text>
             </g>
           </svg>
           <figcaption role="status" aria-live="polite" aria-atomic="true">
@@ -168,7 +172,7 @@
           </figcaption>
         </figure>
       </div>
-      <p class="wrap note" data-text="note">示範依 Android 內測版設定，前傾達 25° 或螢幕距離小於 35 公分時會顯示不同程度的提示。數值是 App 的提醒設定，並非醫療標準。</p>
+      <p class="wrap note" data-text="note">示範依 Android 內測版設定，前傾達 15° 或螢幕距離小於 35 公分時會先顯示提醒。前傾達 25° 或距離小於 25 公分時，提醒轉為紅色。這些數值僅供示範，並非醫療標準。</p>
     </section>
 
     <section id="app" class="section" aria-labelledby="app-title">

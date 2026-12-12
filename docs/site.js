@@ -11,7 +11,7 @@ const zh = {
   ...Object.fromEntries(textNodes.map(el => [el.dataset.text, el.textContent])),
   ...Object.fromEntries(ariaNodes.map(el => [el.dataset.label, el.getAttribute('aria-label')])),
   play: '自動播放', pause: '暫停播放',
-  warning: '留意姿勢', alert: '請調整姿勢',
+  good: '姿勢良好', warning: '留意姿勢', alert: '請調整姿勢',
   neutral: '目前角度與距離都在提醒門檻內。',
   adjustHead: '抬起頭，試著回到校準時的坐姿。',
   adjustDistance: '把螢幕移遠一點，再看看距離有沒有變化。',
@@ -23,16 +23,16 @@ const en = {
   description: 'See how Head Up uses the front camera to spot changes in study posture and screen distance. Try a simulated reminder and explore the app.',
   skip: 'Skip to content', brand: 'Angle Zero', navigation: 'Main menu', home: 'Home',
   features: 'Try it', tour: 'App tour', faq: 'FAQ', pilot: 'Beta info',
-  good: 'Good posture', tagline: 'AI posture & eye care',
+  banner: 'Upright', good: 'Good posture', tagline: 'AI posture & eye care',
   first: 'Stay focused.', second: '', accent: 'Look up.',
-  body: 'Head Up uses the front camera to gently remind kids when they lean forward for too long or sit too close to the screen.',
+  body: 'Head Up uses the front camera to remind kids when they lean forward for too long or get too close to the screen.',
   try: 'Try it out', demo: 'Watch demo',
   summary: 'App highlights', ai: 'Posture tracking', angleMetric: 'Tilt alert threshold',
   distanceMetric: 'Distance reminder', days: 'days', report: 'Posture trends',
   trial: 'When will it remind me?',
   trialBody: 'Change the angle or distance to see the feedback. This simulation never turns on your camera.',
   tilt: 'Forward tilt', distance: 'Screen distance', lean: 'Lean forward', near: 'Move closer', reset: 'Reset',
-  note: 'This demo uses the Android beta settings. A 25° tilt triggers an alert, and a distance under 35 cm prompts a reminder. These are app settings, not medical guidelines.',
+  note: 'The Android beta shows a reminder at 15° of tilt or below 35 cm. At 25° or below 25 cm the reminder turns red. These thresholds are for demonstration only.',
   appTitle: 'Build a habit together', appBody: 'Swipe or switch between real app screens, from the first calibration to your weekly report.',
   topic1: 'Scan', topic2: 'Reports', topic3: 'Missions', topic4: 'Shop',
   groups: 'App features', screens: 'App screens', prev: 'Previous screen', next: 'Next screen', zoom: 'Enlarge screen',
@@ -156,14 +156,19 @@ function simulate() {
   const eyeX = 454 - 40*c - 96*s, eyeY = 210 + 40*s - 96*c;
   const earX = 454 - 96*s, earY = 210 - 96*c;
   const endX = eyeX - 3.85*cm;
+  // Join the rotated jaw and nape to the stationary shoulders and forearm.
+  const jaw = (454 - 25*c - 51*s) + ' ' + (210 + 25*s - 51*c);
+  const nape = (454 + 31*c - 63*s) + ' ' + (210 - 31*s - 63*c);
+  $('#torso').setAttribute('d', 'M' + jaw +
+    'L417 192Q403 195 393 218L373 253H308Q291 253 279 270L288 279H383Q405 279 417 262V325H525V244Q525 201 485 186L' + nape);
   $('#person').setAttribute('transform', 'rotate(' + (-angle) + ' 454 210)');
-  $('#screen').setAttribute('transform', 'translate(' + (endX + 24) + ' 0)');
+  $('#screen').setAttribute('transform', 'translate(' + endX + ' 0)');
   $('#sight').setAttribute('d', 'M' + eyeX + ' ' + eyeY + 'L' + endX + ' 174');
   $('#spine').setAttribute('d', 'M' + earX + ' ' + earY + 'L454 210');
   $('#arc').setAttribute('d', 'M454 152 A58 58 0 0 0 ' + (454 - 58*s) + ' ' + (210 - 58*c));
   $('#ear').setAttribute('cx', earX);
   $('#ear').setAttribute('cy', earY);
-  $('#sim-distance').setAttribute('x', (endX + eyeX)/2);
+  $('#sim-distance').setAttribute('x', Math.min((endX + eyeX)/2, eyeX - 47));
   $('#sim-distance').setAttribute('y', Math.min(eyeY, 174) - 18);
 }
 function preset(angle, cm) {
