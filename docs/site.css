@@ -188,6 +188,9 @@ input[type=range]::-moz-range-thumb { border: 3px solid #eeffff; background: #2a
 button.phone { cursor: zoom-in; }
 .phone img { display: block; width: 100%; height: 100%; object-fit: contain; user-select: none; -webkit-user-drag: none; }
 .phone:not(.detail) img { object-fit: cover; transform: scale(1.055); transform-origin: 50% 70%; }
+.phone img[aria-busy=true] { opacity: .25; }
+.phone:has(img[aria-busy=true])::after { content: "載入中…"; position: absolute; color: var(--text); font-size: 14px; }
+.phone:lang(en):has(img[aria-busy=true])::after { content: "Loading…"; }
 .phone span { position: absolute; bottom: 12%; right: 7%; background: #060d1ac9; border: 1px solid #c4f3ff60; padding: 7px; border-radius: 8px; }
 .caption { position: relative; }
 .gallery .caption { margin: 34px auto 0; max-width: 430px; min-height: 94px; }

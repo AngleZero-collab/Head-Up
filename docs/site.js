@@ -188,29 +188,49 @@ const tour = $('#gallery');
 const topics = all('.topics button');
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 let current = 0;
+const viewerImage = dialog.querySelector('img');
+const nextImage = new Image();
+nextImage.fetchPriority = 'low';
+let playing = false;
 let timer;
+
+function screenshot(slide) {
+  return 'assets/demo-' + slide.file + (english ? '-en' : '') + '.webp';
+}
+
+// Time a slide from the completed image, even on a slow connection.
+function scheduleAdvance() {
+  clearTimeout(timer);
+  if (!playing || !dialog.open || !viewerImage.complete || !viewerImage.naturalWidth) return;
+  timer = setTimeout(() => {
+    if (current === slides.length - 1) setPlaying(false);
+    else show(current + 1);
+  }, 5500);
+}
 function setPlaying(play) {
-  clearInterval(timer);
-  timer = undefined;
-  if (play && dialog.open) {
-    timer = setInterval(() => {
-      if (current === slides.length - 1) setPlaying(false);
-      else show(current + 1);
-    }, 5500);
-  }
-  $('#playback use').setAttribute('href', timer ? '#pause' : '#play');
-  $('#playback').setAttribute('aria-label', timer ? copy.pause : copy.play);
-  dialog.querySelector('.caption').setAttribute('aria-live', timer ? 'off' : 'polite');
+  playing = play && dialog.open;
+  $('#playback use').setAttribute('href', playing ? '#pause' : '#play');
+  $('#playback').setAttribute('aria-label', playing ? copy.pause : copy.play);
+  dialog.querySelector('.caption').setAttribute('aria-live', playing ? 'off' : 'polite');
+  scheduleAdvance();
+}
+function prepareNext() {
+  if (current + 1 >= slides.length || navigator.connection?.saveData) return;
+  const src = screenshot(slides[current + 1]);
+  if (nextImage.getAttribute('src') !== src) nextImage.src = src;
 }
 function show(index) {
   current = (index + slides.length) % slides.length;
   const slide = slides[current];
   const [title, caption] = english ? slide.en : slide.zh;
-  const src = 'assets/demo-' + slide.file + (english ? '-en' : '') + '.png';
+  const src = screenshot(slide);
   for (const area of [tour, dialog]) {
     if (area === dialog && !dialog.open) continue;
     const img = area.querySelector('img');
-    if (img.getAttribute('src') !== src) img.src = src;
+    if (img.getAttribute('src') !== src) {
+      img.setAttribute('aria-busy', 'true');
+      img.src = src;
+    }
     img.alt = 'Head Up · ' + title;
     area.querySelector('.phone').classList.toggle('detail', slide.file === 'scan-results');
     area.querySelector('.slide-title').textContent = title;
@@ -221,6 +241,7 @@ function show(index) {
       else dot.removeAttribute('aria-current');
     });
   }
+  if (playing) scheduleAdvance();
   $('#count').textContent = (current + 1) + ' / ' + slides.length;
   topics.forEach((topic, i) => topic.setAttribute('aria-pressed', String(slide.topic === i)));
 }
@@ -235,6 +256,21 @@ function openTour(index, autoplay) {
 }
 topics.forEach((topic, i) => topic.addEventListener('click', () => choose(slides.findIndex(s => s.topic === i))));
 for (const area of [tour, dialog]) {
+  const img = area.querySelector('img');
+  img.addEventListener('load', () => {
+    img.removeAttribute('aria-busy');
+    if (dialog.open === (area === dialog)) prepareNext();
+    if (area === dialog) scheduleAdvance();
+  });
+  img.addEventListener('error', () => {
+    // Keep the original PNGs available if a WebP request fails.
+    if (img.src.endsWith('.webp')) {
+      img.src = img.src.slice(0, -5) + '.png';
+    } else {
+      img.removeAttribute('aria-busy');
+      if (area === dialog) setPlaying(false);
+    }
+  });
   area.querySelector('.prev').addEventListener('click', () => choose(current - 1));
   area.querySelector('.next').addEventListener('click', () => choose(current + 1));
   slides.forEach((slide, i) => {
@@ -267,8 +303,8 @@ for (const area of [tour, dialog]) {
 $('#show-demo').addEventListener('click', () => openTour(0, true));
 $('#gallery .phone').addEventListener('click', () => openTour(current, false));
 $('#playback').addEventListener('click', () => {
-  if (!timer && current === slides.length - 1) show(0);
-  setPlaying(!timer);
+  if (!playing && current === slides.length - 1) show(0);
+  setPlaying(!playing);
 });
 $('.dismiss').addEventListener('click', () => dialog.close());
 dialog.addEventListener('click', event => {
