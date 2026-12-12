@@ -1,994 +1,277 @@
 <!doctype html>
 <html lang="zh-Hant">
 <head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <meta
-    name="description"
-    content="Head Up is an AI posture and eye-care demo app for students, built with MediaPipe, CameraX, Kotlin and FastAPI."
-  />
-  <title>Head Up | AI Posture Protection Demo</title>
-  <style>
-    :root {
-      color-scheme: dark;
-      --bg: #071426;
-      --bg2: #0b1024;
-      --panel: rgba(20, 35, 66, 0.78);
-      --panel-strong: rgba(28, 45, 84, 0.95);
-      --line: rgba(94, 214, 255, 0.22);
-      --text: #f4f8ff;
-      --muted: #a8b8d4;
-      --cyan: #38cfff;
-      --green: #7fe39a;
-      --yellow: #ffd166;
-      --coral: #ff6b6b;
-      --shadow: rgba(0, 0, 0, 0.34);
-    }
-
-    * {
-      box-sizing: border-box;
-    }
-
-    html {
-      scroll-behavior: smooth;
-    }
-
-    body {
-      margin: 0;
-      min-height: 100vh;
-      font-family: Inter, "Noto Sans TC", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-      color: var(--text);
-      background:
-        radial-gradient(circle at 20% 8%, rgba(56, 207, 255, 0.18), transparent 26rem),
-        radial-gradient(circle at 84% 12%, rgba(169, 137, 255, 0.14), transparent 24rem),
-        linear-gradient(180deg, var(--bg) 0%, var(--bg2) 100%);
-    }
-
-    a {
-      color: inherit;
-      text-decoration: none;
-    }
-
-    img {
-      display: block;
-      max-width: 100%;
-    }
-
-    .sr-only {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      padding: 0;
-      margin: -1px;
-      overflow: hidden;
-      clip: rect(0, 0, 0, 0);
-      white-space: nowrap;
-      border: 0;
-    }
-
-    .shell {
-      width: min(1180px, calc(100% - 32px));
-      margin: 0 auto;
-    }
-
-    .nav {
-      position: sticky;
-      top: 0;
-      z-index: 10;
-      backdrop-filter: blur(18px);
-      background: rgba(7, 20, 38, 0.78);
-      border-bottom: 1px solid rgba(94, 214, 255, 0.12);
-    }
-
-    .nav-inner {
-      min-height: 72px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 18px;
-    }
-
-    .brand {
-      display: inline-flex;
-      align-items: center;
-      gap: 12px;
-      color: var(--cyan);
-      font-weight: 900;
-      letter-spacing: 0;
-      white-space: nowrap;
-    }
-
-    .logo {
-      width: 44px;
-      height: 44px;
-      display: grid;
-      place-items: center;
-      border-radius: 14px;
-      color: #fff;
-      background: linear-gradient(180deg, #5de1ff, #1399d8);
-      box-shadow: 0 0 28px rgba(56, 207, 255, 0.32);
-      font-size: 28px;
-      font-weight: 900;
-      line-height: 1;
-    }
-
-    .nav-actions {
-      display: flex;
-      align-items: center;
-      gap: 14px;
-    }
-
-    .nav-links {
-      display: flex;
-      align-items: center;
-      gap: 16px;
-      color: var(--muted);
-      font-size: 14px;
-    }
-
-    .nav-links a:hover {
-      color: var(--text);
-    }
-
-    .language-select {
-      min-height: 42px;
-      padding: 0 38px 0 14px;
-      border: 1px solid var(--line);
-      border-radius: 14px;
-      color: var(--text);
-      background:
-        linear-gradient(45deg, transparent 50%, var(--cyan) 50%) right 15px center / 7px 7px no-repeat,
-        linear-gradient(135deg, var(--cyan) 50%, transparent 50%) right 10px center / 7px 7px no-repeat,
-        rgba(23, 39, 74, 0.92);
-      font: inherit;
-      font-size: 14px;
-      font-weight: 800;
-      appearance: none;
-    }
-
-    .language-select:focus {
-      outline: 2px solid rgba(56, 207, 255, 0.38);
-      outline-offset: 2px;
-    }
-
-    .button {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      min-height: 48px;
-      padding: 0 18px;
-      border: 1px solid var(--line);
-      border-radius: 14px;
-      color: var(--text);
-      background: rgba(23, 39, 74, 0.76);
-      font-weight: 850;
-      transition: transform 160ms ease, border-color 160ms ease, background 160ms ease;
-    }
-
-    .button:hover {
-      transform: translateY(-1px);
-      border-color: rgba(56, 207, 255, 0.58);
-      background: rgba(34, 54, 98, 0.9);
-    }
-
-    .button.primary {
-      border: 0;
-      color: #06101f;
-      background: linear-gradient(180deg, #62dfff, #23bde9);
-      box-shadow: 0 0 28px rgba(56, 207, 255, 0.24);
-    }
-
-    .hero {
-      min-height: calc(100vh - 72px);
-      display: grid;
-      grid-template-columns: minmax(0, 0.92fr) minmax(360px, 1.08fr);
-      align-items: center;
-      gap: clamp(30px, 6vw, 72px);
-      padding: 56px 0 70px;
-    }
-
-    .eyebrow {
-      display: inline-flex;
-      margin-bottom: 18px;
-      padding: 8px 12px;
-      border: 1px solid rgba(127, 227, 154, 0.28);
-      border-radius: 999px;
-      color: var(--green);
-      background: rgba(127, 227, 154, 0.08);
-      font-size: 13px;
-      font-weight: 850;
-    }
-
-    h1 {
-      margin: 0;
-      font-size: clamp(46px, 8vw, 86px);
-      line-height: 0.96;
-      letter-spacing: 0;
-    }
-
-    .hero-title strong {
-      color: var(--cyan);
-    }
-
-    .hero-copy {
-      max-width: 650px;
-      margin: 24px 0 0;
-      color: var(--muted);
-      font-size: clamp(17px, 2.4vw, 21px);
-      line-height: 1.75;
-    }
-
-    .hero-actions {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 12px;
-      margin-top: 30px;
-    }
-
-    .trust-row {
-      display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 12px;
-      margin-top: 34px;
-      max-width: 680px;
-    }
-
-    .trust-item {
-      padding: 16px;
-      border: 1px solid rgba(94, 214, 255, 0.14);
-      border-radius: 16px;
-      background: rgba(20, 35, 66, 0.52);
-    }
-
-    .trust-item b {
-      display: block;
-      color: var(--text);
-      font-size: 22px;
-      margin-bottom: 4px;
-    }
-
-    .trust-item span {
-      color: var(--muted);
-      font-size: 13px;
-      line-height: 1.45;
-    }
-
-    .hero-gallery {
-      display: grid;
-      grid-template-columns: 1.1fr 0.9fr;
-      gap: 14px;
-      align-items: center;
-    }
-
-    .shot,
-    .demo-card,
-    .pain-card {
-      border: 1px solid var(--line);
-      background: var(--panel);
-      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.18);
-      overflow: hidden;
-    }
-
-    .shot {
-      position: relative;
-      border-radius: 28px;
-      background: rgba(20, 35, 66, 0.58);
-      box-shadow: 0 28px 80px var(--shadow);
-    }
-
-    .shot img,
-    .demo-card img,
-    .pain-card img {
-      width: 100%;
-      height: 100%;
-      object-fit: contain;
-      object-position: center;
-      background: rgba(7, 20, 38, 0.72);
-    }
-
-    .shot.primary-shot {
-      aspect-ratio: 628 / 1460;
-      max-height: 720px;
-    }
-
-    .shot-stack {
-      display: grid;
-      gap: 14px;
-    }
-
-    .shot.small-shot {
-      aspect-ratio: 622 / 1024;
-      max-height: 350px;
-    }
-
-    section {
-      padding: 80px 0;
-    }
-
-    .section-head {
-      max-width: 780px;
-      margin-bottom: 26px;
-    }
-
-    .section-head h2 {
-      margin: 0;
-      font-size: clamp(32px, 5vw, 52px);
-      letter-spacing: 0;
-    }
-
-    .section-head p {
-      margin: 14px 0 0;
-      color: var(--muted);
-      line-height: 1.7;
-      font-size: 17px;
-    }
-
-    .feature-grid {
-      display: grid;
-      grid-template-columns: repeat(4, minmax(0, 1fr));
-      gap: 16px;
-    }
-
-    .feature-card,
-    .download-panel,
-    .step {
-      border: 1px solid var(--line);
-      border-radius: 20px;
-      background: var(--panel);
-      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.18);
-    }
-
-    .feature-card {
-      min-height: 220px;
-      padding: 20px;
-    }
-
-    .feature-icon {
-      width: 44px;
-      height: 44px;
-      display: grid;
-      place-items: center;
-      border-radius: 14px;
-      color: #06101f;
-      background: var(--cyan);
-      font-weight: 900;
-      margin-bottom: 18px;
-    }
-
-    .feature-card h3,
-    .step h3,
-    .pain-copy h3 {
-      margin: 0;
-      font-size: 20px;
-    }
-
-    .feature-card p,
-    .step p,
-    .pain-copy p {
-      margin: 12px 0 0;
-      color: var(--muted);
-      line-height: 1.65;
-      font-size: 15px;
-    }
-
-    .demo-grid {
-      display: grid;
-      grid-template-columns: repeat(4, minmax(0, 1fr));
-      gap: 16px;
-      margin-top: 20px;
-    }
-
-    .demo-card {
-      border-radius: 24px;
-      background: rgba(20, 35, 66, 0.62);
-    }
-
-    .demo-card img {
-      aspect-ratio: 9 / 16;
-    }
-
-    .demo-card figcaption {
-      padding: 14px 16px 16px;
-      color: var(--muted);
-      font-size: 14px;
-      line-height: 1.55;
-    }
-
-    .demo-card b {
-      display: block;
-      color: var(--text);
-      margin-bottom: 4px;
-      font-size: 16px;
-    }
-
-    .pain-grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 18px;
-    }
-
-    .pain-card {
-      border-radius: 20px;
-      background: var(--panel-strong);
-    }
-
-    .pain-card img {
-      aspect-ratio: 16 / 9;
-      border-bottom: 1px solid rgba(94, 214, 255, 0.16);
-    }
-
-    .pain-copy {
-      padding: 22px;
-    }
-
-    .pain-tag {
-      display: inline-flex;
-      margin-bottom: 14px;
-      padding: 6px 10px;
-      border-radius: 999px;
-      color: #071426;
-      background: var(--yellow);
-      font-size: 12px;
-      font-weight: 900;
-    }
-
-    .pain-card:nth-child(2) .pain-tag {
-      background: var(--coral);
-      color: #fff;
-    }
-
-    .notice {
-      margin-top: 16px;
-      color: var(--muted);
-      font-size: 13px;
-      line-height: 1.65;
-    }
-
-    .download-panel {
-      display: grid;
-      grid-template-columns: 1fr auto;
-      align-items: center;
-      gap: 28px;
-      padding: clamp(24px, 5vw, 42px);
-      background:
-        linear-gradient(135deg, rgba(56, 207, 255, 0.16), rgba(169, 137, 255, 0.12)),
-        var(--panel-strong);
-    }
-
-    .download-panel h2 {
-      margin: 0;
-      font-size: clamp(30px, 5vw, 48px);
-    }
-
-    .download-panel p {
-      margin: 12px 0 0;
-      color: var(--muted);
-      line-height: 1.7;
-    }
-
-    .steps {
-      display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 16px;
-      margin-top: 18px;
-    }
-
-    .step {
-      padding: 20px;
-    }
-
-    .step-number {
-      width: 36px;
-      height: 36px;
-      display: grid;
-      place-items: center;
-      margin-bottom: 16px;
-      border-radius: 12px;
-      color: #06101f;
-      background: var(--green);
-      font-weight: 900;
-    }
-
-    .footer {
-      border-top: 1px solid rgba(94, 214, 255, 0.12);
-      padding: 28px 0;
-      color: var(--muted);
-      font-size: 14px;
-    }
-
-    .footer-inner {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 16px;
-      flex-wrap: wrap;
-    }
-
-    @media (max-width: 980px) {
-      .hero,
-      .download-panel {
-        grid-template-columns: 1fr;
-      }
-
-      .hero-gallery {
-        grid-template-columns: 0.95fr 1.05fr;
-      }
-
-      .feature-grid,
-      .demo-grid,
-      .steps {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-      }
-
-      .pain-grid {
-        grid-template-columns: 1fr;
-      }
-    }
-
-    @media (max-width: 720px) {
-      .shell {
-        width: min(100% - 22px, 1180px);
-      }
-
-      .nav-inner {
-        min-height: 84px;
-        align-items: flex-start;
-        padding: 14px 0;
-      }
-
-      .nav-actions {
-        align-items: flex-end;
-        flex-direction: column;
-        gap: 10px;
-      }
-
-      .nav-links {
-        display: none;
-      }
-
-      .language-select {
-        min-height: 38px;
-        font-size: 13px;
-      }
-
-      .hero-gallery,
-      .trust-row,
-      .feature-grid,
-      .demo-grid,
-      .steps {
-        grid-template-columns: 1fr;
-      }
-
-      .shot.primary-shot,
-      .shot.small-shot {
-        max-height: none;
-      }
-
-      section {
-        padding: 56px 0;
-      }
-    }
-  </style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#060c15">
+  <meta name="description" content="Head Up 健康零度角透過前鏡頭偵測孩子的姿勢與螢幕距離。試試不同角度下的提醒，看看家長如何查看一週紀錄。">
+  <title>Head Up 健康零度角｜AI 姿勢偵測與護眼提醒</title>
+  <link rel="icon" href="assets/angle-zero.png">
+  <link rel="stylesheet" href="site.css">
+  <script src="site.js" defer></script>
 </head>
-<body>
-  <nav class="nav">
-    <div class="shell nav-inner">
-      <a class="brand" href="#top" aria-label="Head Up home">
-        <span class="logo">↑</span>
-        <span>Head Up</span>
+
+<body id="top">
+  <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="arrow" viewBox="0 0 24 24"><path d="M3 12h17M13 5l7 7-7 7"/></symbol>
+    <symbol id="diagonal" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></symbol>
+    <symbol id="globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.6"/><ellipse cx="12" cy="12" rx="4.2" ry="9.6"/><path d="M2.4 12h19.2"/></symbol>
+    <symbol id="next" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+    <symbol id="close" viewBox="0 0 24 24"><path d="m5 5 14 14M19 5 5 19"/></symbol>
+    <symbol id="play" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m10 8.5 5.6 3.5-5.6 3.5Z" stroke-width="1.25" fill="currentColor"/></symbol>
+    <symbol id="pause" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9.5 8.5v7M14.5 8.5v7"/></symbol>
+    <symbol id="scan" viewBox="0 0 48 48">
+      <path d="M5 16v-6a5 5 0 0 1 5-5h6m16 0h6a5 5 0 0 1 5 5v6m0 16v6a5 5 0 0 1-5 5h-6m-16 0h-6a5 5 0 0 1-5-5v-6"/>
+      <circle cx="24" cy="19" r="7"/><path d="M12 36a12.5 10 0 0 1 24 0"/>
+    </symbol>
+    <symbol id="angle-icon" viewBox="0 0 48 48">
+      <path d="M43 40H6L32 6"/><path d="M33 40a27 27 0 0 0-10.5-21.4"/><circle cx="37.5" cy="12" r="3.5"/>
+    </symbol>
+    <symbol id="eye" viewBox="0 0 48 48">
+      <path d="M2 24S10 10 24 10s22 14 22 14-8 14-22 14S2 24 2 24Z"/><circle cx="24" cy="24" r="8.5"/><path d="M24 20a4 4 0 0 0-4 4"/>
+    </symbol>
+    <symbol id="chart" viewBox="0 0 48 48">
+      <path d="M5 41h38M10 34v-8m12 8V21m12 13V16M6 18l12-9 7 4L40 3m-8 0h8v8"/>
+    </symbol>
+  </svg>
+
+  <a class="skip" href="#main" data-text="skip">跳至主要內容</a>
+  <header>
+    <div class="wrap bar">
+      <a class="brand" href="#top">
+        <span class="logo"><img src="assets/angle-zero.png" width="754" height="438" alt=""></span>
+        <span>Head Up</span><span class="brand-name" data-text="brand">健康零度角</span>
       </a>
-      <div class="nav-actions">
-        <div class="nav-links">
-          <a href="#features" data-i18n="navFeatures">功能</a>
-          <a href="#pain" data-i18n="navPain">痛點</a>
-          <a href="#download" data-i18n="navDownloadDemo">下載 Demo</a>
-          <a class="button primary" href="https://github.com/AngleZero-collab/Head-Up/releases/latest/download/Head.Up-demo-debug.apk" data-i18n="downloadApk">下載 APK</a>
-        </div>
-        <label>
-          <span class="sr-only" data-i18n="languageLabel">語言</span>
-          <select id="languageSelect" class="language-select" aria-label="Language">
-            <option value="zh-Hant">繁體中文</option>
-            <option value="en">English</option>
-          </select>
-        </label>
+      <nav id="menu" aria-label="主選單" data-label="navigation">
+        <a href="#top" aria-current="location" data-text="home">首頁</a>
+        <a href="#features" data-text="features">互動體驗</a>
+        <a href="#app" data-text="tour">App 功能</a>
+        <a href="#faq" data-text="faq">常見問題</a>
+      </nav>
+      <div class="actions">
+        <button type="button" id="language" aria-label="Switch to English">
+          <svg class="icon" aria-hidden="true"><use href="#globe"/></svg>
+          <span lang="en">EN</span>
+        </button>
+        <a href="#pilot" class="pill small"><span data-text="pilot">內測資訊</span>
+          <svg class="icon" aria-hidden="true"><use href="#diagonal"/></svg>
+        </a>
+        <button id="menu-button" type="button" aria-controls="menu" aria-expanded="false" data-label="navigation" aria-label="主選單"><span></span><span></span></button>
       </div>
     </div>
-  </nav>
+  </header>
 
-  <main id="top">
-    <div class="shell hero">
-      <div>
-        <div class="eyebrow" data-i18n="eyebrow">AI 姿勢與護眼守護 Demo</div>
-        <h1 class="hero-title">Head Up<br /><strong data-i18n="heroTitle">讓孩子讀書時抬頭一點</strong></h1>
-        <p class="hero-copy" data-i18n="heroCopy">
-          Head Up 使用 MediaPipe Edge AI 與 CameraX，即時偵測頭部前傾、肩膀平衡與螢幕距離。當姿勢不良持續發生時，App 會以紅框、震動與 Vision Dragon 提醒，並把資料記錄成可理解的守護報表。
-        </p>
+  <main id="main">
+    <section class="hero" aria-labelledby="headline">
+      <div class="hero-art" aria-hidden="true">
+        <img src="assets/study.webp" width="1536" height="1024" alt="" fetchpriority="high">
+        <svg class="measurements" viewBox="0 0 1536 1024" fill="none" stroke-linecap="round">
+          <defs>
+            <radialGradient id="halo"><stop stop-color="#38f7e2" stop-opacity=".6"/><stop offset="1" stop-color="#38f7e2" stop-opacity="0"/></radialGradient>
+            <g id="point">
+              <circle r="37" fill="url(#halo)"/><circle r="15" stroke="#8ffff3" stroke-width="2"/>
+              <circle r="7" fill="#f2fffe"/>
+            </g>
+          </defs>
+          <path d="M1075 234V906" stroke="#d7ffff" stroke-dasharray="8 10" stroke-opacity=".72" stroke-width="2"/>
+          <path d="M1075 690 1001 341" stroke="#4effe5" stroke-width="4"/>
+          <path d="M1075 690 1033 493Q1053 488 1075 489Z" fill="#42ffe0" fill-opacity=".21"/>
+          <path d="M1033 493Q1053 488 1075 489" stroke="#76ffea" stroke-width="3"/>
+          <path d="m1001 341 163-125h62" stroke="#9cfff6" stroke-opacity=".8" stroke-width="2"/>
+          <path d="M831 372 192 689" stroke="#9dfff3" stroke-dasharray="7 9" stroke-opacity=".83" stroke-width="2"/>
+          <circle cx="831" cy="372" r="6" fill="#a7fff5"/>
+          <circle cx="192" cy="689" r="6" fill="#a7fff5"/>
+          <use href="#point" x="1001" y="341"/><use href="#point" x="1075" y="690"/>
+        </svg>
+        <span class="reading tilt">12°</span>
+        <span class="reading distance">45 <span>cm</span></span>
+        <span class="good"><i></i><span data-text="good">姿勢良好</span></span>
+      </div>
+      <div class="wrap intro">
+        <div class="eyebrow"><span data-text="tagline">AI 姿勢偵測與護眼提醒</span></div>
+        <h1 id="headline"><span data-text="first">專心學習，</span><br><span data-text="second">也別忘了</span><em data-text="accent">抬頭。</em></h1>
+        <p data-text="body">Head Up 透過前鏡頭偵測孩子的坐姿與螢幕距離，在低頭太久或靠得太近時，輕輕提醒。</p>
         <div class="hero-actions">
-          <a class="button primary" href="https://github.com/AngleZero-collab/Head-Up/releases/latest/download/Head.Up-demo-debug.apk" data-i18n="downloadAndroidDemo">下載 Android Demo</a>
-          <a class="button" href="https://github.com/AngleZero-collab/Head-Up" data-i18n="viewGithub">查看 GitHub 專案</a>
-        </div>
-        <div class="trust-row">
-          <div class="trust-item">
-            <b>25°</b>
-            <span data-i18n="trustAngle">姿勢不良角度判斷門檻</span>
-          </div>
-          <div class="trust-item">
-            <b>3s</b>
-            <span data-i18n="trustDebounce">連續不良姿勢才觸發紅框警戒</span>
-          </div>
-          <div class="trust-item">
-            <b>AI</b>
-            <span data-i18n="trustAi">角速度追蹤，提前提醒低頭趨勢</span>
-          </div>
+          <a class="pill primary" href="#features"><span data-text="try">體驗姿勢提醒</span><svg class="icon" aria-hidden="true"><use href="#arrow"/></svg></a>
+          <button class="pill secondary" id="show-demo" type="button" aria-haspopup="dialog">
+            <svg class="icon" aria-hidden="true"><use href="#play"/></svg><span data-text="demo">觀看 App 示範</span>
+          </button>
         </div>
       </div>
+    </section>
 
-      <div class="hero-gallery" aria-label="Head Up demo screenshots">
-        <figure class="shot primary-shot">
-          <img data-media="heroScan" src="assets/demo-scan.png" alt="Head Up 姿勢掃描畫面" />
-        </figure>
-        <div class="shot-stack">
-          <figure class="shot small-shot">
-            <img data-media="heroStats" src="assets/demo-stats.png" alt="Head Up 數據統計畫面" />
-          </figure>
-          <figure class="shot small-shot">
-            <img data-media="heroChallenge" src="assets/demo-challenge-blue.png" alt="Head Up Vision Dragon 挑戰畫面" />
-          </figure>
-        </div>
-      </div>
+    <div class="metrics">
+      <ul class="wrap" aria-label="App 功能摘要" data-label="summary">
+        <li><svg class="icon" aria-hidden="true"><use href="#scan"/></svg>
+          <div><b>AI</b><span data-text="ai">即時姿勢偵測</span></div></li>
+        <li><svg class="icon" aria-hidden="true"><use href="#angle-icon"/></svg>
+          <div><b>25°</b><span data-text="angleMetric">前傾警示門檻</span></div></li>
+        <li><svg class="icon" aria-hidden="true"><use href="#eye"/></svg>
+          <div><b>35 <small>cm</small></b><span data-text="distanceMetric">螢幕距離提醒</span></div></li>
+        <li><svg class="icon" aria-hidden="true"><use href="#chart"/></svg>
+          <div><b>7 <small data-text="days">天</small></b><span data-text="report">姿勢趨勢報表</span></div></li>
+      </ul>
     </div>
 
-    <section id="features">
-      <div class="shell">
-        <div class="section-head">
-          <h2 data-i18n="featuresTitle">Demo 功能</h2>
-          <p data-i18n="featuresCopy">從即時姿勢掃描、背景守護、資料統計到 Vision Dragon 挑戰，Demo 已把核心產品體驗串成完整流程。</p>
-        </div>
-        <div class="feature-grid">
-          <article class="feature-card">
-            <div class="feature-icon">01</div>
-            <h3 data-i18n="feature1Title">即時姿勢掃描</h3>
-            <p data-i18n="feature1Copy">前鏡頭偵測眼睛、鼻子、嘴巴、肩膀等關鍵點，顯示頭部前傾、頸椎曲線、肩膀平衡與螢幕距離。</p>
-          </article>
-          <article class="feature-card">
-            <div class="feature-icon">02</div>
-            <h3 data-i18n="feature2Title">穩定警戒機制</h3>
-            <p data-i18n="feature2Copy">EMA 降噪與 3 秒防抖降低誤報；當快速低頭時，角速度追蹤會先以短震動提醒。</p>
-          </article>
-          <article class="feature-card">
-            <div class="feature-icon">03</div>
-            <h3 data-i18n="feature3Title">家長守護報表</h3>
-            <p data-i18n="feature3Copy">本機記錄真實姿勢資料，呈現今日好姿勢比例、近七日不良次數與每日任務進度。</p>
-          </article>
-          <article class="feature-card">
-            <div class="feature-icon">04</div>
-            <h3>Vision Dragon</h3>
-            <p data-i18n="feature4Copy">用可愛角色把護眼與坐姿養成變成任務，讓提醒更像陪伴，而不是單純警告。</p>
-          </article>
-        </div>
-
-        <div class="demo-grid">
-          <figure class="demo-card">
-            <img data-media="demoScanResults" src="assets/demo-scan-results.png" alt="姿勢掃描結果畫面" />
-            <figcaption><b data-i18n="demo1Title">姿勢掃描結果</b><span data-i18n="demo1Copy">清楚顯示頭部、頸椎、肩膀與螢幕距離狀態。</span></figcaption>
-          </figure>
-          <figure class="demo-card">
-            <img data-media="demoStatsAlert" src="assets/demo-stats-alert.png" alt="數據與紅框警戒畫面" />
-            <figcaption><b data-i18n="demo2Title">數據與警戒</b><span data-i18n="demo2Copy">以圖表呈現守護紀錄，紅框提醒姿勢風險。</span></figcaption>
-          </figure>
-          <figure class="demo-card">
-            <img data-media="demoChallengeRest" src="assets/demo-challenge-rest.png" alt="Vision Dragon 休息提醒畫面" />
-            <figcaption><b data-i18n="demo3Title">挑戰與休息</b><span data-i18n="demo3Copy">Vision Dragon 會依今日表現切換狀態。</span></figcaption>
-          </figure>
-          <figure class="demo-card">
-            <img data-media="demoShop" src="assets/demo-shop.png" alt="Head Up 商店畫面" />
-            <figcaption><b data-i18n="demo4Title">健康積分商店</b><span data-i18n="demo4Copy">把正確坐姿與護眼休息轉換成可累積的獎勵。</span></figcaption>
-          </figure>
-        </div>
-      </div>
-    </section>
-
-    <section id="pain">
-      <div class="shell">
-        <div class="section-head">
-          <h2 data-i18n="painTitle">為什麼需要 Head Up</h2>
-          <p data-i18n="painCopy">長時間低頭、近距離看螢幕與缺乏休息，容易讓孩子把錯誤姿勢變成習慣。Head Up 的目標是把風險提醒變得即時、溫和、可追蹤。</p>
-        </div>
-        <div class="pain-grid">
-          <article class="pain-card">
-            <img data-media="painNeck" src="assets/pain-neck-load.png" alt="頸椎負擔衛教圖" />
-            <div class="pain-copy">
-              <span class="pain-tag" data-i18n="painTag1">痛點 1</span>
-              <h3 data-i18n="pain1Title">低頭角度越大，頸椎負擔越高</h3>
-              <p data-i18n="pain1Copy">孩子常在不知不覺中低頭讀書或滑平板。Head Up 透過角度與肩膀關鍵點追蹤，協助在姿勢惡化前提醒抬頭。</p>
-            </div>
-          </article>
-          <article class="pain-card">
-            <img data-media="painMyopia" src="assets/pain-myopia-risk.png" alt="近視風險衛教圖" />
-            <div class="pain-copy">
-              <span class="pain-tag" data-i18n="painTag2">痛點 2</span>
-              <h3 data-i18n="pain2Title">近距離用眼與過長螢幕時間需要被管理</h3>
-              <p data-i18n="pain2Copy">螢幕距離過近時，App 會以顏色狀態提示；每日護眼休息也會被記錄，讓家長看見孩子實際使用狀況。</p>
-            </div>
-          </article>
-        </div>
-        <p class="notice" data-i18n="notice">本 Demo 以教育宣導與姿勢輔助提醒為目的，不取代專業醫療診斷；若有眼睛或頸椎不適，請諮詢專業醫師。</p>
-      </div>
-    </section>
-
-    <section id="download">
-      <div class="shell">
-        <div class="download-panel">
-          <div>
-            <h2 data-i18n="downloadTitle">下載 Head Up Demo APK</h2>
-            <p data-i18n="downloadCopy">下載連結會取得 GitHub Releases 中最新的 Android Demo APK，可用於實機體驗 Scan、Stats、Challenge 與 Shop 頁面。</p>
+    <section id="features" class="section" aria-labelledby="trial-title">
+      <div id="pain" class="wrap split">
+        <div class="controls">
+          <div class="eyebrow" lang="en">Interactive demo</div>
+          <h2 id="trial-title" data-text="trial">什麼時候會提醒？</h2>
+          <p class="copy" data-text="trialBody">試著調整前傾角度與螢幕距離，看看提醒如何變化。這是網頁模擬，不會啟用相機。</p>
+          <div class="slider-row">
+            <label for="tilt"><span data-text="tilt">頭部前傾角度</span><output for="tilt" id="tilt-value">12°</output></label>
+            <input type="range" min="0" max="45" value="12" id="tilt">
           </div>
-          <a class="button primary" href="https://github.com/AngleZero-collab/Head-Up/releases/latest/download/Head.Up-demo-debug.apk" data-i18n="downloadDemo">下載 Demo</a>
+          <div class="slider-row">
+            <label for="distance"><span data-text="distance">眼睛與螢幕距離</span><output for="distance" id="distance-value">45 cm</output></label>
+            <input type="range" min="15" max="70" value="45" id="distance">
+          </div>
+          <div class="examples">
+            <button id="lean" type="button" data-text="lean">模擬低頭</button>
+            <button id="near" type="button" data-text="near">模擬靠太近</button>
+            <button id="reset" type="button" data-text="reset">重設</button>
+          </div>
+        </div>
+        <figure class="simulator" id="simulator">
+          <svg viewBox="0 0 600 312" aria-hidden="true" fill="none" stroke-linejoin="round" stroke-linecap="round">
+            <defs>
+              <pattern id="grid" height="32" width="32" patternUnits="userSpaceOnUse"><path d="M0 32V0H32" stroke="#7ecde4" stroke-opacity=".1"/></pattern>
+            </defs>
+            <rect width="600" height="312" fill="url(#grid)"/>
+            <path d="M0 280H600" stroke="#426078" stroke-width="2"/>
+            <g id="screen" stroke="#b5cede" stroke-width="3">
+              <path d="M-33 280h70m-35 0v-40l-22-31" />
+              <rect x="-38" y="110" height="135" width="13" rx="6" fill="#334b61" transform="rotate(-20 0 177)"/>
+              <path d="m-18 158 15 40" stroke="currentColor" stroke-width="4"/>
+            </g>
+            <path d="M454 59V264" stroke="#81a1bc" stroke-width="2" stroke-dasharray="5 7"/>
+            <g id="person" stroke-width="2.8">
+              <path d="M417 311v-47q-5 12-35 16h-86l-12-10q8-9 26-10h64l26-57q6-12 20-15l9-5v-25l-18 1q-8 0-8-8v-15l-12-3 11-21q-3-20 7-36 19-31 59-23 42 9 40 54-1 21-23 40v36q40 13 40 61v67" fill="#152b3e" stroke="#aacade"/>
+              <path d="M401 103q22-2 38-20 8 20 13 22c20-9 23 20 6 22m-38 61q32 17 65-5m-35 39-33 42" stroke="#7491aa"/>
+              <circle cx="414" cy="114" r="4" fill="#efffff"/>
+            </g>
+            <g stroke="currentColor" stroke-width="2.5">
+              <path id="sight" stroke-dasharray="4 7"/>
+              <path id="spine"/>
+              <path id="arc"/>
+              <circle id="ear" r="6" fill="#071420"/>
+              <circle cx="454" cy="210" r="6" fill="#071420"/>
+            </g>
+            <g fill="currentColor" font-family="system-ui,sans-serif" font-size="19" font-weight="600">
+              <text id="sim-distance" text-anchor="middle"></text>
+              <text x="467" y="170" id="sim-angle"></text>
+            </g>
+          </svg>
+          <figcaption role="status" aria-live="polite" aria-atomic="true">
+            <b id="state-text">姿勢良好</b><span id="hint">目前角度與距離都在提醒門檻內。</span>
+          </figcaption>
+        </figure>
+      </div>
+      <p class="wrap note" data-text="note">示範依 Android 內測版設定，前傾達 25° 或螢幕距離小於 35 公分時會顯示不同程度的提示。數值是 App 的提醒設定，並非醫療標準。</p>
+    </section>
+
+    <section id="app" class="section" aria-labelledby="app-title">
+      <div class="wrap split">
+        <div class="app-copy">
+          <div class="eyebrow" lang="en">Inside Head Up</div>
+          <h2 id="app-title" data-text="appTitle">陪孩子練習好習慣</h2>
+          <p class="copy" data-text="appBody">滑動或切換實機畫面，從第一次校準坐姿，看到一週的變化。</p>
+          <div class="topics" role="group" aria-label="App 功能分類" data-label="groups">
+            <button type="button" aria-pressed="true"><span>01</span><strong data-text="topic1">姿勢掃描</strong><svg class="icon" aria-hidden="true"><use href="#arrow"/></svg></button>
+            <button type="button" aria-pressed="false"><span>02</span><strong data-text="topic2">家長報表</strong><svg class="icon" aria-hidden="true"><use href="#arrow"/></svg></button>
+            <button type="button" aria-pressed="false"><span>03</span><strong data-text="topic3">視力龍挑戰</strong><svg class="icon" aria-hidden="true"><use href="#arrow"/></svg></button>
+            <button type="button" aria-pressed="false"><span>04</span><strong data-text="topic4">積分商店</strong><svg class="icon" aria-hidden="true"><use href="#arrow"/></svg></button>
+          </div>
+        </div>
+        <div class="gallery" id="gallery" role="group" aria-label="App 實機畫面" data-label="screens">
+          <div class="viewer">
+            <button class="round prev" type="button" aria-label="上一張" data-label="prev"><svg class="icon"><use href="#next"/></svg></button>
+            <button class="phone" type="button" aria-haspopup="dialog" aria-label="放大畫面" data-label="zoom">
+              <img src="assets/demo-scan.png" alt="Head Up 姿勢掃描" width="629" height="1468" loading="lazy" draggable="false">
+              <span><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M8 3H3v5M16 3h5v5M8 21H3v-5m13 5h5v-5"/></svg></span>
+            </button>
+            <button class="round next" type="button" aria-label="下一張" data-label="next"><svg class="icon"><use href="#next"/></svg></button>
+          </div>
+          <div class="caption" aria-live="polite" aria-atomic="true">
+            <strong class="slide-title">姿勢掃描</strong>
+            <p class="slide-copy">讓臉部和雙肩入鏡，坐好後按下校準，記住起始坐姿。</p>
+          </div>
+          <div class="dots"></div>
         </div>
       </div>
     </section>
 
-    <section id="install">
-      <div class="shell">
-        <div class="section-head">
-          <h2 data-i18n="installTitle">Android 安裝步驟</h2>
-          <p data-i18n="installCopy">Demo APK 尚未上架 Play Store，首次安裝時 Android 可能會要求允許從瀏覽器或檔案管理器安裝。</p>
+    <section id="faq" class="section" aria-labelledby="faq-title">
+      <div class="wrap split">
+        <div>
+          <div class="eyebrow" lang="en">FAQ</div>
+          <h2 id="faq-title" data-text="faq">常見問題</h2>
         </div>
-        <div class="steps">
-          <article class="step">
-            <div class="step-number">1</div>
-            <h3 data-i18n="step1Title">下載 APK</h3>
-            <p data-i18n="step1Copy">在 Android 手機上開啟此網站，點擊下載 Demo。</p>
-          </article>
-          <article class="step">
-            <div class="step-number">2</div>
-            <h3 data-i18n="step2Title">允許安裝</h3>
-            <p data-i18n="step2Copy">依照系統提示允許瀏覽器安裝此 APK。</p>
-          </article>
-          <article class="step">
-            <div class="step-number">3</div>
-            <h3 data-i18n="step3Title">開始體驗</h3>
-            <p data-i18n="step3Copy">開啟 Head Up，使用訪客、快速使用或帳號登入開始姿勢守護。</p>
-          </article>
+        <div class="questions">
+          <details>
+            <summary data-text="q1">開始偵測前要怎麼做？</summary>
+            <p data-text="a1">在 App 中打開姿勢掃描，把裝置放穩，讓前鏡頭拍到臉和雙肩。以平常坐直的姿勢完成校準。換了座位或移動裝置後，請重新校準。</p>
+          </details>
+          <details>
+            <summary data-text="q2">孩子低頭寫字，會一直被提醒嗎？</summary>
+            <p data-text="a2">App 會先平滑角度變化。短暫低頭後坐回原位，通常不會觸發持續警示。若前傾持續，畫面會出現紅框，並依設定震動提醒。</p>
+          </details>
+          <details>
+            <summary data-text="q3">家長可以看到哪些紀錄？</summary>
+            <p data-text="a3">在孩子使用的裝置上打開「數據」，可以看到今日好姿勢比例、近七天的提醒次數，以及每天完成的挑戰。這些紀錄方便親子一起回顧。</p>
+          </details>
+          <details>
+            <summary data-text="q4">為什麼螢幕距離有時不準？</summary>
+            <p data-text="a4">App 根據校準時的肩寬比例估算距離。光線不足、肩膀被遮住或裝置移位都可能影響結果。先調整光線與鏡頭位置，再試一次校準。</p>
+          </details>
+          <details>
+            <summary data-text="q5">哪裡可以下載 Head Up？</summary>
+            <p data-text="a5">目前只開放內部測試，尚未提供公開下載。已加入內測的成員請透過團隊指定的管道取得版本。</p>
+          </details>
         </div>
+      </div>
+    </section>
+
+    <section id="pilot" aria-labelledby="pilot-title">
+      <div class="wrap">
+        <div class="eyebrow" lang="en">Internal testing</div>
+        <h2 id="pilot-title" data-text="pilotTitle">Head Up 目前僅開放內測</h2>
+        <p data-text="pilotBody">團隊正在不同裝置上校準姿勢偵測。公開下載前，歡迎先在線上試試提醒功能。</p>
+        <a class="pill primary" href="#features"><span data-text="try">體驗姿勢提醒</span>
+          <svg class="icon" aria-hidden="true"><use href="#arrow"/></svg>
+        </a>
       </div>
     </section>
   </main>
-
-  <footer class="footer">
-    <div class="shell footer-inner">
-      <span>Head Up Demo MVP</span>
-      <span data-i18n="footerTech">使用 Kotlin、CameraX、MediaPipe 與 FastAPI 打造</span>
+  <footer>
+    <div class="wrap">
+      <a href="#top" class="brand"><span class="logo"><img src="assets/angle-zero.png" width="754" height="438" alt=""></span>Head Up</a>
+      <p data-text="disclaimer">健康零度角提供日常姿勢與用眼提醒，無法取代專業醫療診斷。</p>
+      <a class="round up" href="#top" aria-label="回到頂端" data-label="back"><svg class="icon"><use href="#arrow"/></svg></a>
     </div>
   </footer>
 
-  <script>
-    const copy = {
-      "zh-Hant": {
-        title: "Head Up | AI 姿勢防護 Demo",
-        description: "Head Up 是為學生打造的 AI 姿勢與護眼 Demo App，使用 MediaPipe、CameraX、Kotlin 與 FastAPI。",
-        navFeatures: "功能",
-        navPain: "痛點",
-        navDownloadDemo: "下載 Demo",
-        downloadApk: "下載 APK",
-        languageLabel: "語言",
-        eyebrow: "AI 姿勢與護眼守護 Demo",
-        heroTitle: "讓孩子讀書時抬頭一點",
-        heroCopy: "Head Up 使用 MediaPipe Edge AI 與 CameraX，即時偵測頭部前傾、肩膀平衡與螢幕距離。當姿勢不良持續發生時，App 會以紅框、震動與 Vision Dragon 提醒，並把資料記錄成可理解的守護報表。",
-        downloadAndroidDemo: "下載 Android Demo",
-        viewGithub: "查看 GitHub 專案",
-        trustAngle: "姿勢不良角度判斷門檻",
-        trustDebounce: "連續不良姿勢才觸發紅框警戒",
-        trustAi: "角速度追蹤，提前提醒低頭趨勢",
-        featuresTitle: "Demo 功能",
-        featuresCopy: "從即時姿勢掃描、背景守護、資料統計到 Vision Dragon 挑戰，Demo 已把核心產品體驗串成完整流程。",
-        feature1Title: "即時姿勢掃描",
-        feature1Copy: "前鏡頭偵測眼睛、鼻子、嘴巴、肩膀等關鍵點，顯示頭部前傾、頸椎曲線、肩膀平衡與螢幕距離。",
-        feature2Title: "穩定警戒機制",
-        feature2Copy: "EMA 降噪與 3 秒防抖降低誤報；當快速低頭時，角速度追蹤會先以短震動提醒。",
-        feature3Title: "家長守護報表",
-        feature3Copy: "本機記錄真實姿勢資料，呈現今日好姿勢比例、近七日不良次數與每日任務進度。",
-        feature4Copy: "用可愛角色把護眼與坐姿養成變成任務，讓提醒更像陪伴，而不是單純警告。",
-        demo1Title: "姿勢掃描結果",
-        demo1Copy: "清楚顯示頭部、頸椎、肩膀與螢幕距離狀態。",
-        demo2Title: "數據與警戒",
-        demo2Copy: "以圖表呈現守護紀錄，紅框提醒姿勢風險。",
-        demo3Title: "挑戰與休息",
-        demo3Copy: "Vision Dragon 會依今日表現切換狀態。",
-        demo4Title: "健康積分商店",
-        demo4Copy: "把正確坐姿與護眼休息轉換成可累積的獎勵。",
-        painTitle: "為什麼需要 Head Up",
-        painCopy: "長時間低頭、近距離看螢幕與缺乏休息，容易讓孩子把錯誤姿勢變成習慣。Head Up 的目標是把風險提醒變得即時、溫和、可追蹤。",
-        painTag1: "痛點 1",
-        pain1Title: "低頭角度越大，頸椎負擔越高",
-        pain1Copy: "孩子常在不知不覺中低頭讀書或滑平板。Head Up 透過角度與肩膀關鍵點追蹤，協助在姿勢惡化前提醒抬頭。",
-        painTag2: "痛點 2",
-        pain2Title: "近距離用眼與過長螢幕時間需要被管理",
-        pain2Copy: "螢幕距離過近時，App 會以顏色狀態提示；每日護眼休息也會被記錄，讓家長看見孩子實際使用狀況。",
-        notice: "本 Demo 以教育宣導與姿勢輔助提醒為目的，不取代專業醫療診斷；若有眼睛或頸椎不適，請諮詢專業醫師。",
-        downloadTitle: "下載 Head Up Demo APK",
-        downloadCopy: "下載連結會取得 GitHub Releases 中最新的 Android Demo APK，可用於實機體驗 Scan、Stats、Challenge 與 Shop 頁面。",
-        downloadDemo: "下載 Demo",
-        installTitle: "Android 安裝步驟",
-        installCopy: "Demo APK 尚未上架 Play Store，首次安裝時 Android 可能會要求允許從瀏覽器或檔案管理器安裝。",
-        step1Title: "下載 APK",
-        step1Copy: "在 Android 手機上開啟此網站，點擊下載 Demo。",
-        step2Title: "允許安裝",
-        step2Copy: "依照系統提示允許瀏覽器安裝此 APK。",
-        step3Title: "開始體驗",
-        step3Copy: "開啟 Head Up，使用訪客、快速使用或帳號登入開始姿勢守護。",
-        footerTech: "使用 Kotlin、CameraX、MediaPipe 與 FastAPI 打造"
-      },
-      en: {
-        title: "Head Up | AI Posture Protection Demo",
-        description: "Head Up is an AI posture and eye-care demo app for students, built with MediaPipe, CameraX, Kotlin and FastAPI.",
-        navFeatures: "Features",
-        navPain: "Why It Matters",
-        navDownloadDemo: "Download Demo",
-        downloadApk: "Download APK",
-        languageLabel: "Language",
-        eyebrow: "AI posture and eye-care demo",
-        heroTitle: "Safer study posture, in real time",
-        heroCopy: "Head Up uses MediaPipe Edge AI and CameraX to track forward head tilt, shoulder balance, and screen distance in real time. When risky posture continues, the app warns with a red frame, vibration, and Vision Dragon, then turns the data into a clear protection dashboard.",
-        downloadAndroidDemo: "Download Android Demo",
-        viewGithub: "View GitHub Project",
-        trustAngle: "Poor-posture angle threshold",
-        trustDebounce: "Red frame appears after continuous risky posture",
-        trustAi: "Angular velocity tracking predicts posture collapse",
-        featuresTitle: "Demo Features",
-        featuresCopy: "The demo connects real-time scanning, background protection, data dashboards, and Vision Dragon challenges into one complete product flow.",
-        feature1Title: "Real-Time Posture Scan",
-        feature1Copy: "The front camera tracks key points such as eyes, nose, mouth, and shoulders to show head tilt, neck curve, shoulder balance, and screen distance.",
-        feature2Title: "Stable Warning Logic",
-        feature2Copy: "EMA smoothing and a 3-second debounce reduce false alarms. When the head drops quickly, angular velocity tracking can vibrate early.",
-        feature3Title: "Parent Dashboard",
-        feature3Copy: "Local records show real posture data, including today’s good-posture ratio, 7-day poor-posture events, and daily task progress.",
-        feature4Copy: "A friendly Vision Dragon turns eye care and posture training into small missions, so reminders feel supportive instead of purely punitive.",
-        demo1Title: "Scan Results",
-        demo1Copy: "Head, neck, shoulder, and screen-distance states are shown clearly.",
-        demo2Title: "Stats and Alerts",
-        demo2Copy: "Charts summarize protection records while the red frame highlights posture risk.",
-        demo3Title: "Challenge and Rest",
-        demo3Copy: "Vision Dragon changes state based on the user’s daily performance.",
-        demo4Title: "Health Points Shop",
-        demo4Copy: "Good posture and eye breaks become rewards the user can accumulate.",
-        painTitle: "Why Head Up Matters",
-        painCopy: "Long periods of looking down, close screen distance, and missing breaks can turn poor posture into a habit. Head Up makes risk reminders immediate, gentle, and trackable.",
-        painTag1: "Pain Point 1",
-        pain1Title: "Greater forward tilt increases neck load",
-        pain1Copy: "Students often look down while reading or using tablets without noticing. Head Up uses angle and shoulder-keypoint tracking to remind users before posture worsens.",
-        painTag2: "Pain Point 2",
-        pain2Title: "Close screen distance and long screen time need guidance",
-        pain2Copy: "When screen distance is too close, the app uses color status cues. Daily eye breaks are recorded so parents can see real usage patterns.",
-        notice: "This demo is for education and posture-assist reminders only. It does not replace professional medical diagnosis. Please consult a clinician for eye or neck discomfort.",
-        downloadTitle: "Download the Head Up Demo APK",
-        downloadCopy: "The download button fetches the latest Android Demo APK from GitHub Releases for real-device testing of Scan, Stats, Challenge, and Shop.",
-        downloadDemo: "Download Demo",
-        installTitle: "Android Installation Steps",
-        installCopy: "The Demo APK is not on the Play Store yet, so Android may ask you to allow installation from your browser or file manager.",
-        step1Title: "Download APK",
-        step1Copy: "Open this website on an Android phone and tap Download Demo.",
-        step2Title: "Allow Install",
-        step2Copy: "Follow the Android prompt to allow the browser to install this APK.",
-        step3Title: "Start Testing",
-        step3Copy: "Open Head Up and use guest mode, quick use, or account login to begin posture protection.",
-        footerTech: "Built with Kotlin, CameraX, MediaPipe and FastAPI"
-      }
-    };
-
-    const media = {
-      "zh-Hant": {
-        heroScan: {
-          src: "assets/demo-scan.png",
-          alt: "Head Up 姿勢掃描畫面"
-        },
-        heroStats: {
-          src: "assets/demo-stats.png",
-          alt: "Head Up 數據統計畫面"
-        },
-        heroChallenge: {
-          src: "assets/demo-challenge-blue.png",
-          alt: "Head Up Vision Dragon 挑戰畫面"
-        },
-        demoScanResults: {
-          src: "assets/demo-scan-results.png",
-          alt: "姿勢掃描結果畫面"
-        },
-        demoStatsAlert: {
-          src: "assets/demo-stats-alert.png",
-          alt: "數據與紅框警戒畫面"
-        },
-        demoChallengeRest: {
-          src: "assets/demo-challenge-rest.png",
-          alt: "Vision Dragon 休息提醒畫面"
-        },
-        demoShop: {
-          src: "assets/demo-shop.png",
-          alt: "Head Up 商店畫面"
-        },
-        painNeck: {
-          src: "assets/pain-neck-load.png",
-          alt: "頸椎負擔衛教圖"
-        },
-        painMyopia: {
-          src: "assets/pain-myopia-risk.png",
-          alt: "近視風險衛教圖"
-        }
-      },
-      en: {
-        heroScan: {
-          src: "assets/demo-scan-en.png",
-          alt: "Head Up Scan View screen in English"
-        },
-        heroStats: {
-          src: "assets/demo-stats-en.png",
-          alt: "Head Up Stats dashboard screen in English"
-        },
-        heroChallenge: {
-          src: "assets/demo-challenge-blue-en.png",
-          alt: "Head Up Vision Dragon challenge screen in English"
-        },
-        demoScanResults: {
-          src: "assets/demo-scan-results-en.png",
-          alt: "Posture scan results screen in English"
-        },
-        demoStatsAlert: {
-          src: "assets/demo-stats-alert-en.png",
-          alt: "Stats and daily tasks screen in English"
-        },
-        demoChallengeRest: {
-          src: "assets/demo-challenge-rest-en.png",
-          alt: "Vision Dragon rest reminder screen in English"
-        },
-        demoShop: {
-          src: "assets/demo-shop-en.png",
-          alt: "Head Up Shop screen in English"
-        },
-        painNeck: {
-          src: "assets/pain-neck-load-en.png",
-          alt: "English education graphic about neck load"
-        },
-        painMyopia: {
-          src: "assets/pain-myopia-risk-en.png",
-          alt: "English education graphic about myopia risk"
-        }
-      }
-    };
-
-    const languageSelect = document.getElementById("languageSelect");
-    const supportedLanguages = Object.keys(copy);
-
-    function pickInitialLanguage() {
-      const saved = localStorage.getItem("headup-site-language");
-      if (supportedLanguages.includes(saved)) return saved;
-      return navigator.language && navigator.language.toLowerCase().startsWith("zh") ? "zh-Hant" : "en";
-    }
-
-    function applyLanguage(language) {
-      const dictionary = copy[language] || copy["zh-Hant"];
-      document.documentElement.lang = language;
-      document.title = dictionary.title;
-      document.querySelector('meta[name="description"]').setAttribute("content", dictionary.description);
-      document.querySelectorAll("[data-i18n]").forEach((node) => {
-        const key = node.getAttribute("data-i18n");
-        if (dictionary[key]) node.textContent = dictionary[key];
-      });
-      document.querySelectorAll("[data-media]").forEach((image) => {
-        const key = image.getAttribute("data-media");
-        const asset = (media[language] || media["zh-Hant"])[key];
-        if (!asset) return;
-        image.src = asset.src;
-        image.alt = asset.alt;
-      });
-      languageSelect.value = language;
-      localStorage.setItem("headup-site-language", language);
-    }
-
-    languageSelect.addEventListener("change", (event) => {
-      applyLanguage(event.target.value);
-    });
-
-    applyLanguage(pickInitialLanguage());
-  </script>
+  <dialog id="walkthrough" aria-labelledby="modal-title">
+    <div class="dialog-inner">
+      <button class="round dismiss" type="button" data-label="close" aria-label="關閉示範" autofocus><svg class="icon"><use href="#close"/></svg></button>
+      <div class="viewer">
+        <button class="round prev" type="button" data-label="prev" aria-label="上一張"><svg class="icon"><use href="#next"/></svg></button>
+        <div class="phone"><img alt="" draggable="false"></div>
+        <button class="round next" type="button" data-label="next" aria-label="下一張"><svg class="icon"><use href="#next"/></svg></button>
+      </div>
+      <div class="dialog-copy">
+        <div class="eyebrow" lang="en">Head Up <span id="count"></span></div>
+        <div class="caption" aria-live="polite" aria-atomic="true">
+          <h2 class="slide-title" id="modal-title"></h2>
+          <p class="slide-copy"></p>
+        </div>
+        <div class="playback">
+          <button id="playback" type="button" class="round" aria-label="播放"><svg class="icon"><use href="#play"/></svg></button>
+          <div class="dots"></div>
+        </div>
+      </div>
+    </div>
+  </dialog>
 </body>
 </html>
