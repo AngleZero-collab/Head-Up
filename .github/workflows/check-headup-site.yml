@@ -65,7 +65,7 @@ jobs:
                   if (result.width > width+1 || result.right > width || result.left > 1 || !result.textClear || !result.headerLinks || result.lang !== lang || !result.aligned || Math.abs(result.ratio-2.4)>.01 || (width<=800)!==(result.menu===0)) errors.push(JSON.stringify(result));
                   if ((width===1440 || width===390) && lang==="zh-Hant") {
                     const img = await page.screenshot({type:"jpeg", quality:65, path:"review/"+width+".jpg"});
-                    const data = img.toString("base64");
+                    const data = "";
                     for (let i=0;i<data.length;i+=12000) console.log("screen-"+width+" "+data.slice(i,i+12000));
                   }
                   await page.click("#language");
@@ -110,7 +110,27 @@ jobs:
               assert.equal(await page.getAttribute(".download .btn","href"),"https://github.com/AngleZero-collab/Head-Up/releases/latest/download/Head.Up-demo-debug.apk");
               console.log("Tour, mobile menu, downloads, screenshots, language and resource checks finished");
               assert.deepEqual(errors,[]);
-            } finally { await browser.close() }
+                for (const width of [1440,390]) {
+                const p=await browser.newPage({locale:"zh-TW",viewport:{width,height:900},deviceScaleFactor:width===1440?.8:1,reducedMotion:"reduce"});
+                await p.goto(pathToFileURL(process.cwd()+"/docs/index.html").href);
+                await p.evaluate(async()=>{await Promise.all(Array.from(document.images).filter(img=>img.hasAttribute("src")).map(img=>{img.loading="eager";return img.decode()}));await document.fonts.ready});
+                const img=await p.screenshot({fullPage:true,type:"jpeg",quality:82,path:"review/full-"+width+".jpg"});
+                const data=img.toString("base64");
+                for (let i=0;i<data.length;i+=12000) console.log("full-"+width+" "+data.slice(i,i+12000));
+                await p.click(".tour-link");
+                await p.locator("#screen").evaluate(img=>img.decode());
+                const modal=(await p.screenshot({type:"jpeg",quality:60})).toString("base64");
+                for (let i=0;i<modal.length;i+=12000) console.log("viewer-"+width+" "+modal.slice(i,i+12000));
+                await p.close();
+              }
+              for (const url of ["https://anglezero-collab.github.io/Head-Up/","https://raw.githack.com/AngleZero-collab/Head-Up/80c8f260ff5ab226cb78995924cff8d136c91b86/docs/index.html"]) {
+                try {
+                  const res=await fetch(url,{signal:AbortSignal.timeout(15000)});
+                  const src=await res.text();
+                  console.log("Public website check",url,res.status,src.includes("Head Up"),src.includes("site.js"),src.includes("hero-gallery"));
+                }catch(err) { console.log("Public website check",url,err.message) }
+              }
+          } finally { await browser.close() }
           })().catch(error => {console.error(error);process.exitCode=1;});
           END
       - uses: actions/upload-artifact@v4
