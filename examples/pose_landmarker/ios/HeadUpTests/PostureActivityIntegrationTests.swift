@@ -57,6 +57,9 @@ final class PostureActivityIntegrationTests: XCTestCase {
         do {
             let store = try HeadUpStore(storeURL: url)
             XCTAssertTrue(store.liveActivitiesEnabled)
+            XCTAssertTrue(store.hapticsEnabled)
+            XCTAssertFalse(store.showAngles)
+            XCTAssertNil(store.lastSession)
             XCTAssertEqual(store.coins, 42)
             store.setLiveActivitiesEnabled(false)
         }

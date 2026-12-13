@@ -26,7 +26,7 @@ final class MonitoringCoordinator: ObservableObject {
     let camera = CameraPipeline()
     let pictureInPicture = PosturePictureInPicture()
     let liveActivity = PostureActivityService()
-    private(set) var monitoringSessionID: UUID?
+    @Published private(set) var monitoringSessionID: UUID?
     private var cameraStartedForSession = false
     private var languageObserver: AnyCancellable?
     private let motion = CMMotionManager()
@@ -80,7 +80,7 @@ final class MonitoringCoordinator: ObservableObject {
             Task { @MainActor in
                 guard let self else { return }
                 self.visibility.protectedDataAvailable = false
-                self.suspend()
+                if self.wantsMonitoring { self.suspend() }
             }
         })
         observers.append(center.addObserver(forName: UIApplication.protectedDataDidBecomeAvailableNotification, object: nil, queue: .main) { [weak self] _ in
@@ -165,10 +165,12 @@ final class MonitoringCoordinator: ObservableObject {
         wantsMonitoring = false
         pendingCalibration = false
         suspend()
+        errorMessage = nil
         endActivitySession()
     }
 
     private func endActivitySession(immediately: Bool = false) {
+        if monitoringSessionID != nil { store.finishSession() }
         monitoringSessionID = nil
         cameraStartedForSession = false
         liveActivity.end(immediately: immediately)
@@ -195,7 +197,7 @@ final class MonitoringCoordinator: ObservableObject {
             if wantsMonitoring { start() }
             pictureInPicture.completeRestorationIfActive()
             publishActivity(force: true)
-        } else if !visibility.shouldKeepCapture { suspend() }
+        } else if wantsMonitoring && !visibility.shouldKeepCapture { suspend() }
         UIApplication.shared.isIdleTimerDisabled = isMonitoring && scene == .active
     }
 
@@ -208,7 +210,7 @@ final class MonitoringCoordinator: ObservableObject {
 
     func switchCamera() {
         let resume = wantsMonitoring
-        suspend()
+        if resume { suspend() }
         isFrontCamera.toggle()
         // A baseline is camera-specific; using a different lens requires calibration again.
         store.setCalibration(nil)
@@ -217,6 +219,7 @@ final class MonitoringCoordinator: ObservableObject {
 
     func startCalibration() {
         pictureInPicture.stop()
+        errorMessage = nil
         guard isMonitoring, status != .starting else { pendingCalibration = true; start(); return }
         pendingCalibration = false
         clearContinuity()
@@ -234,7 +237,7 @@ final class MonitoringCoordinator: ObservableObject {
         guard angle != rotation else { return }
         rotation = angle
         let resume = wantsMonitoring
-        suspend()
+        if resume { suspend() }
         camera.setRotation(angle)
         store.setCalibration(nil)
         if resume { start() }
@@ -244,6 +247,8 @@ final class MonitoringCoordinator: ObservableObject {
         pause()
         liveActivity.end(immediately: true)
         store.resetAllData()
+        status = .idle
+        errorMessage = nil
         showsSkeleton = store.skeletonEnabled
     }
 
@@ -345,10 +350,10 @@ final class MonitoringCoordinator: ObservableObject {
         status = .monitoring
         let elapsed = previousValidMs.map { frame.monotonicMs - $0 } ?? 0
         previousValidMs = frame.monotonicMs
-        store.recordMetrics(value, elapsedMilliseconds: elapsed)
         let output = alerts.process(metrics: value, monotonicTimeMs: frame.monotonicMs, alarmEnabled: store.alarmEnabled)
         warningActive = output.warningActive
-        if let haptic = output.haptic {
+        store.recordMetrics(value, elapsedMilliseconds: elapsed, isAlerting: postureStatus == .liftHead)
+        if store.hapticsEnabled, let haptic = output.haptic {
             let generator = UINotificationFeedbackGenerator()
             generator.notificationOccurred(haptic == .danger ? .warning : .success)
         }

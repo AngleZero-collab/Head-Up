@@ -65,6 +65,19 @@ When runtime validation is authorized, cover:
 - No records, less than one minute, less than ten minutes, measured 0%, daily 80% threshold, seven-day metric/date selection and midnight while paused. Compare daily summary values with the Live Activity.
 - Redeem cancel/confirm, insufficient points, repeated confirmation, owned filter and persistence failure. Check that points change only on a successful final store transaction and failed eye-break saves never show success.
 
+## Vision Dragon session dashboard — 2026-12-13
+
+Source review and Swift syntax parsing only. The earlier results above apply to their original revisions. This update has no build, type-check, simulator, device or XCTest results. Dynamic Island interaction and the 30-minute hardware run remain open.
+
+Added test cases for timing gaps, distinct red reminders, empty and repeated stops, midnight, preference migration, disk persistence, expiry, reset, display switching and shortcut behavior. These cases are unexecuted.
+
+Pending runtime checks
+
+- Compare Scan, PiP and the Live Activity during good posture, a brief warning, sustained poor posture, a sudden head drop and loss of tracking. Check both languages, large text, Reduce Motion and VoiceOver on iPhone and iPad.
+- Toggle haptics and sound independently. Confirm the red reminder still appears with both disabled. Check that settings mirror the shortcuts and survive relaunch.
+- Switch lenses, calibrate, lock, restore, and resume. Check that interrupted time earns no credit and the first valid frame after each gap starts timing afresh. Compare the last session with daily records across midnight.
+- Pause using Scan, another tab, the Live Activity and background PiP closure. Verify that the saved summary survives an empty attempt. Verify the seven-day event count separately from reminder count.
+
 ## Repeat validation
 
 Run the commands in `README.md`. All tests use isolated in-memory data or a temporary disk database. UI tests launch with `--uitesting`; normal app launches use persistent SwiftData storage. The standalone core package can be tested without an iOS simulator or MediaPipe downloads.

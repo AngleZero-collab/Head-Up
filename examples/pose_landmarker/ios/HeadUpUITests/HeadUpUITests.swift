@@ -35,10 +35,32 @@ final class HeadUpUITests: XCTestCase {
     func testCameraUnavailableDoesNotCreateFakeMonitoringTime() {
         let app = launch()
         app.buttons["monitoringToggle"].firstMatch.tap()
-        let unavailable = app.staticTexts["Camera is unavailable"]
+        let unavailable = app.staticTexts["Camera needs attention"]
         XCTAssertTrue(unavailable.waitForExistence(timeout: 15))
         app.tabBars.buttons["Stats"].tap()
-        XCTAssertTrue(app.staticTexts["A fresh start"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["statsStartMonitoring"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.otherElements["lastSessionRecap"].exists)
+    }
+
+    func testScanPreferencesAndStatsShortcutWithoutCamera() {
+        let app = launch()
+        let mode = app.buttons["displayModeToggle"]
+        XCTAssertTrue(mode.waitForExistence(timeout: 5))
+        app.buttons["postureStage"].tap()
+        XCTAssertTrue(mode.label.contains("Show dragon"))
+        mode.tap()
+        let haptics = app.buttons["hapticsToggle"]
+        let sound = app.buttons["alarmToggle"]
+        XCTAssertEqual(haptics.value as? String, "On")
+        XCTAssertEqual(sound.value as? String, "Off")
+        haptics.tap()
+        XCTAssertEqual(haptics.value as? String, "Off")
+        XCTAssertEqual(sound.value as? String, "Off")
+        app.buttons["settingsButton"].tap()
+        XCTAssertEqual(app.switches["hapticsSetting"].value as? String, "0")
+        app.buttons["Done"].tap()
+        app.buttons["scanToStats"].tap()
+        XCTAssertTrue(app.buttons["statsStartMonitoring"].waitForExistence(timeout: 5))
     }
 
     func testFloatingWindowRequiresActiveCamera() {
@@ -137,7 +159,7 @@ final class HeadUpUITests: XCTestCase {
         XCTAssertTrue(count.waitForExistence(timeout: 10))
         XCTAssertGreaterThan(Int(count.label) ?? 0, 3, "Expected real camera inference callbacks while Safari was foreground.")
         let beforePause = Int(count.label) ?? 0
-        if toggle.label == "Close small window" { toggle.tap() }
+        if toggle.label == "Close camera window" { toggle.tap() }
         app.buttons["monitoringToggle"].firstMatch.tap()
         XCUIDevice.shared.press(.home)
         sleep(3)

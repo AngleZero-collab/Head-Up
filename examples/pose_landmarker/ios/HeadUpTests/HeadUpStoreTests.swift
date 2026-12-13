@@ -27,6 +27,44 @@ final class HeadUpStoreTests: XCTestCase {
         XCTAssertEqual(store.today.safeSeconds, 1)
         XCTAssertEqual(store.dragonEnergy, 51)
     }
+    @MainActor func testInterruptedSessionHasOneRecapWithoutCreditingGapsTwice() async throws {
+        let store = try HeadUpStore(inMemory: true, now: { self.base })
+        store.recordMetrics(metric(base))
+        store.recordMetrics(metric(base.addingTimeInterval(1)))
+        store.endMonitoring()
+        XCTAssertNil(store.lastSession)
+        XCTAssertEqual(store.session.totalMs, 1_000)
+        store.recordMetrics(metric(base.addingTimeInterval(80), zone: .danger), elapsedMilliseconds: 1_000)
+        store.recordMetrics(metric(base.addingTimeInterval(81), zone: .danger), isAlerting: true)
+        store.recordMetrics(metric(base.addingTimeInterval(82), zone: .danger), isAlerting: true)
+        store.finishSession()
+        let latest = try XCTUnwrap(store.lastSession)
+        XCTAssertEqual(latest.totals.totalMs, 3_000)
+        XCTAssertEqual(latest.totals.goodPercent, 33)
+        XCTAssertEqual(latest.totals.reminderCount, 1)
+        XCTAssertEqual(store.session.totalMs, 0)
+        store.finishSession()
+        store.recordMetrics(metric(base.addingTimeInterval(83)), elapsedMilliseconds: 1_000)
+        store.finishSession()
+        XCTAssertEqual(store.lastSession, latest)
+        XCTAssertEqual(store.today.totalTrackedSeconds, 3)
+        store.resetAllData()
+        XCTAssertNil(store.lastSession)
+        XCTAssertEqual(store.session.totalMs, 0)
+    }
+
+    @MainActor func testRecapExpiresWithLocalHistory() async throws {
+        var clock = base
+        let store = try HeadUpStore(inMemory: true, now: { clock })
+        store.recordMetrics(metric(clock))
+        clock = clock.addingTimeInterval(1)
+        store.recordMetrics(metric(clock))
+        store.finishSession()
+        XCTAssertEqual(store.lastSession?.endedAt, clock)
+        clock = Calendar.current.date(byAdding: .day, value: 91, to: clock)!
+        store.refresh()
+        XCTAssertNil(store.lastSession)
+    }
     @MainActor func testDangerCountsEpisodesAndNotEveryFrame() async throws {
         let store = try HeadUpStore(inMemory: true, now: { self.base })
         for i in 0..<4 { store.recordMetrics(metric(base.addingTimeInterval(Double(i)), zone: .danger), elapsedMilliseconds: 1000) }
@@ -66,6 +104,9 @@ final class HeadUpStoreTests: XCTestCase {
         store.recordMetrics(metric(clock), elapsedMilliseconds: 2000)
         XCTAssertEqual(store.today.safeSeconds, 1)
         XCTAssertEqual(store.week[5].safeSeconds, 1)
+        store.finishSession()
+        XCTAssertEqual(store.lastSession?.totals.totalMs, 2_000)
+        XCTAssertEqual(store.today.safeSeconds, 1)
         XCTAssertEqual(store.today.eyeRestCount, 0); XCTAssertTrue(store.claimedTaskIDs.isEmpty)
         XCTAssertEqual(store.coins, 50)
     }
@@ -77,12 +118,22 @@ final class HeadUpStoreTests: XCTestCase {
         do {
             let store = try HeadUpStore(now: { self.base }, storeURL: url)
             store.setLanguage(.traditionalChinese); store.setAlarmEnabled(true)
+            store.setHapticsEnabled(false)
+            store.setShowAngles(true)
             store.recordEyeRest(); store.recordMetrics(metric(base), elapsedMilliseconds: 0)
             store.recordMetrics(metric(base.addingTimeInterval(1)), elapsedMilliseconds: 1000)
-            store.endMonitoring()
+            store.finishSession()
         }
         let reopened = try HeadUpStore(now: { self.base }, storeURL: url)
         XCTAssertEqual(reopened.language, .traditionalChinese); XCTAssertTrue(reopened.alarmEnabled)
         XCTAssertEqual(reopened.today.safeSeconds, 1); XCTAssertEqual(reopened.today.eyeRestCount, 1)
+        XCTAssertEqual(reopened.lastSession?.totals.goodMs, 1_000)
+        XCTAssertEqual(reopened.session.totalMs, 0)
+        XCTAssertFalse(reopened.hapticsEnabled)
+        XCTAssertTrue(reopened.showAngles)
+        reopened.resetAllData()
+        XCTAssertTrue(reopened.hapticsEnabled)
+        XCTAssertFalse(reopened.showAngles)
+        XCTAssertNil(reopened.lastSession)
     }
 }

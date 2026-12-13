@@ -1,9 +1,10 @@
 import SwiftUI
+import HeadUpCore
 
 extension HeadUpCopy {
     @MainActor func monitoringTitle(_ monitor: MonitoringCoordinator) -> String {
         switch monitor.status {
-        case .idle: return text("Ready to look up?", "讓視力龍陪你抬頭")
+        case .idle: return text("Ready to start?", "準備好開始了嗎？")
         case .permissionDenied: return text("Allow camera access", "請開啟相機權限")
         case .unavailable, .failed: return text("Camera needs attention", "目前無法使用相機")
         default:
@@ -16,27 +17,37 @@ extension HeadUpCopy {
 
     @MainActor func monitoringHint(_ monitor: MonitoringCoordinator) -> String {
         switch monitor.status {
-        case .idle, .paused:
-            return text("Start monitoring and keep your face and both shoulders in view.", "開始偵測，讓臉部和雙肩清楚入鏡。")
+        case .idle:
+            return text("Keep your face and both shoulders in view.", "讓臉部和雙肩入鏡，跟視力龍一起抬頭。")
+        case .paused:
+            return monitor.monitoringSessionID == nil
+                ? text("Start again when you're ready.", "準備好時，隨時可以開始下一次偵測。")
+                : text("Camera interrupted. Your timer is paused.", "相機暫時中斷，有效時間已停止累計。")
         case .starting:
             return text("Preparing your camera. You can cancel below.", "正在準備鏡頭，可按下方按鈕取消。")
         case .calibrating:
-            return text("Sit upright and hold still for three seconds. Calibration time is not counted.", "請坐正並保持三秒；校準期間不計入姿勢紀錄。")
+            return text("Sit upright and hold still. The timer is paused.", "請坐正並保持穩定，校準期間不計時。")
         case .noPose:
-            return text("Move into good light and show your face and shoulders. No time is counted yet.", "請移至光線充足處，讓臉部與雙肩入鏡；目前不累計時間。")
+            return text("Check the lighting. The timer is paused.", "請確認光線充足，未入鏡時不計時。")
         case .permissionDenied:
             return text("Enable Camera in Settings, then return here. Images stay on this device.", "到系統設定允許使用相機後返回。影像只在裝置上處理。")
         case .unavailable, .failed:
-            return text("Close other apps using the camera, then try again. No time is counted while stopped.", "請關閉其他正在使用相機的 App 後重試；停止期間不計時。")
+            return text("Check camera availability and try again.", "確認鏡頭可用後，請重新嘗試。")
         case .monitoring:
-            if monitor.metrics?.isTooClose == true {
+            guard let reading = monitor.metrics else {
+                return text("Waiting for a clear reading.", "等待清楚的姿勢畫面再開始計時。")
+            }
+            if reading.isTooClose {
                 return text("Move the screen a little farther away and sit upright.", "請將螢幕稍微移遠，並保持坐正。")
             }
-            if monitor.metrics?.isDeviceFlat == true {
+            if reading.isDeviceFlat {
                 return text("Raise your phone toward eye level so you can look ahead.", "請抬高手機，讓視線能自然向前。")
             }
+            if reading.zone != .safe && PostureAnalyzer.zone(forAngleDegrees: reading.angleDegrees) == .safe {
+                return text("Face the camera and relax both shoulders evenly.", "請面向鏡頭，放鬆雙肩，讓兩側保持平衡。")
+            }
             return monitor.postureStatus == .good
-                ? text("Keep this comfortable position. Only detected posture time counts.", "保持現在的姿勢，僅累計有效偵測時間。")
+                ? text("Looking good! Keep your shoulders relaxed.", "做得好！繼續保持，肩膀記得放輕鬆。")
                 : text("Raise your phone, relax your shoulders and gently lift your head.", "請抬高手機、放鬆肩膀，再慢慢抬頭。")
         }
     }
@@ -52,8 +63,9 @@ struct MonitoringAction: View {
     private var title: String {
         if monitor.status == .permissionDenied { return copy.text("Open Settings", "開啟系統設定") }
         if monitor.status == .starting { return copy.text("Cancel starting", "取消啟動") }
-        if running { return copy.text("Pause monitoring", "暫停偵測") }
+        if running { return copy.text("Pause & save", "暫停並儲存") }
         if monitor.status == .failed || monitor.status == .unavailable { return copy.text("Try again", "重新嘗試") }
+        if monitor.monitoringSessionID != nil { return copy.text("Resume", "繼續偵測") }
         return copy.text("Start monitoring", "開始偵測")
     }
 
@@ -69,8 +81,9 @@ struct MonitoringAction: View {
                 .frame(maxWidth: fillsWidth ? .infinity : nil, minHeight: 44)
         }
         .buttonStyle(.borderedProminent)
-        .tint(running ? HeadUpStyle.card : HeadUpStyle.cyan)
-        .foregroundStyle(running ? .white : HeadUpStyle.top)
+        .buttonBorderShape(.roundedRectangle(radius: 16))
+        .tint(running ? Color(red: 1, green: 0.66, blue: 0.62) : HeadUpStyle.cyan)
+        .foregroundStyle(HeadUpStyle.top)
         .accessibilityIdentifier("monitoringToggle")
     }
 }
@@ -122,6 +135,9 @@ struct MonitoringGuide: View {
                       copy.text("Sit upright, roughly 45 cm from the screen, then hold still for three seconds. Recalibrate after switching cameras or rotating your phone.", "坐正並與螢幕保持約 45 公分，再穩定三秒。切換鏡頭或旋轉手機後，請重新校準。"))
             guideStep("3", copy.text("Take your reminder with you", "切換 App 也能提醒"),
                       copy.text("Open the small camera window before switching apps, on a supported device. Keep the window visible. Dynamic Island displays status; it does not keep the camera running.", "在支援的裝置上，先開啟相機小視窗，再切換 App，並保持視窗可見。靈動島負責顯示狀態，本身不會讓相機持續運作。"))
+            guideStep("4", copy.text("Review your session", "回顧這次偵測"),
+                      copy.text("Tap the dragon to see the current angle. Pause to save your last session in Stats. The bar shows good, attention and poor posture time from left to right.",
+                                "點視力龍可查看目前角度。暫停後可到數據頁查看上次摘要。分布條由左至右分別是良好、注意及不良的時間。"))
             HeadUpCard {
                 VStack(alignment: .leading, spacing: 16) {
                     Text(copy.text("Read your dragon", "看懂視力龍")).font(.headline)

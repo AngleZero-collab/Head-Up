@@ -9,7 +9,7 @@ struct HeadUpTask: Identifiable {
     var isComplete: Bool { progress >= max }
 }
 struct ShopItem: Identifiable { let id: String; let cost: Int; let isOwned: Bool }
-struct DailyPostureSummary: Identifiable {
+struct DailyPostureSummary: Identifiable, Equatable {
     let date: Date
     var safeSeconds: Int64 = 0; var warningSeconds: Int64 = 0; var dangerSeconds: Int64 = 0
     var dangerEvents = 0; var eyeRestCount = 0
@@ -36,6 +36,11 @@ struct DailyPostureSummary: Identifiable {
     }
 }
 
+struct FinishedMonitoringSession: Codable, Equatable {
+    let endedAt: Date
+    let totals: MonitoringSession
+}
+
 private struct DayTotals: Codable {
     var safe: Int64 = 0; var warning: Int64 = 0; var danger: Int64 = 0
     var events = 0; var rests = 0; var claimed: Set<String> = []
@@ -48,9 +53,12 @@ private struct SavedState: Codable {
     var calibration: CalibrationProfile?
     var alarm = false
     var language = AppLanguage.system
-    // Optional keeps existing v1 profiles decodable; absent means enabled.
+    // Optional additions keep existing v1 profiles decodable.
     var liveActivities: Bool?
     var skeleton: Bool?
+    var haptics: Bool?
+    var showAngles: Bool?
+    var lastSession: FinishedMonitoringSession?
 }
 
 @MainActor final class HeadUpStore: ObservableObject {
@@ -65,6 +73,11 @@ private struct SavedState: Codable {
     @Published private(set) var claimedTaskIDs: Set<String> = []
     @Published private(set) var calibration: CalibrationProfile?
     @Published private(set) var alarmEnabled = false
+    @Published private(set) var hapticsEnabled = true
+    @Published private(set) var showAngles = false
+    @Published private(set) var lastSession: FinishedMonitoringSession?
+    @Published private(set) var session = MonitoringSession()
+    private var savedSession = MonitoringSession()
     @Published private(set) var language = AppLanguage.system
     @Published private(set) var liveActivitiesEnabled = true
     @Published private(set) var skeletonEnabled = true
@@ -112,13 +125,15 @@ private struct SavedState: Codable {
         }
     }
 
-    func recordMetrics(_ value: PostureMetrics, source: String = "foreground", elapsedMilliseconds: Int64? = nil) {
+    func recordMetrics(_ value: PostureMetrics, source: String = "foreground",
+                       elapsedMilliseconds: Int64? = nil, isAlerting: Bool = false) {
         metrics = value
         let end = Date(timeIntervalSince1970: Double(value.timestampMs) / 1000)
         if value.zone == .danger && previousZone != .danger {
             let day = key(end); var totals = state.days[day] ?? DayTotals(); totals.events += 1; state.days[day] = totals
         }
         let elapsed = previousTimestamp.map { elapsedMilliseconds ?? (value.timestampMs - $0) } ?? 0
+        session.record(zone: value.zone, elapsedMs: elapsed, isAlerting: isAlerting)
         previousTimestamp = value.timestampMs; previousZone = value.zone
         guard elapsed > 0 && elapsed <= 2_000 else { publish(); return }
         var cursor = end.addingTimeInterval(-Double(elapsed) / 1000)
@@ -151,13 +166,28 @@ private struct SavedState: Codable {
     }
 
     func endMonitoring() {
+        // A gap in the camera stream ends continuity, not the user's session.
+        if previousTimestamp != nil { session.interrupt() }
         if pendingMs > 0 || previousZone != nil { _ = persist() }
         previousTimestamp = nil; previousZone = nil; metrics = nil
     }
+
+    func finishSession() {
+        if previousTimestamp != nil { endMonitoring() }
+        let totals = session
+        session = MonitoringSession()
+        savedSession = session
+        guard totals.totalMs > 0 else { return }
+        state.lastSession = FinishedMonitoringSession(endedAt: now(), totals: totals)
+        _ = persist()
+        publish()
+    }
+
     func refresh() {
         let cutoff = calendar.date(byAdding: .day, value: -90, to: now())!
         let minimum = key(cutoff)
         state.days = state.days.filter { $0.key >= minimum }
+        if let last = state.lastSession, last.endedAt < cutoff { state.lastSession = nil }
         do {
             let old = try context.fetch(FetchDescriptor<StoredPosture>(predicate: #Predicate { $0.timestamp < cutoff }))
             old.forEach(context.delete)
@@ -168,6 +198,8 @@ private struct SavedState: Codable {
     }
     func setCalibration(_ profile: CalibrationProfile?) { state.calibration = profile; _ = persist(); publish() }
     func setAlarmEnabled(_ enabled: Bool) { state.alarm = enabled; _ = persist(); publish() }
+    func setHapticsEnabled(_ enabled: Bool) { state.haptics = enabled; _ = persist(); publish() }
+    func setShowAngles(_ enabled: Bool) { state.showAngles = enabled; _ = persist(); publish() }
     func setLanguage(_ value: AppLanguage) { state.language = value; _ = persist(); publish() }
     func setLiveActivitiesEnabled(_ value: Bool) { state.liveActivities = value; _ = persist(); publish() }
     func setSkeletonEnabled(_ value: Bool) { state.skeleton = value; _ = persist(); publish() }
@@ -191,6 +223,7 @@ private struct SavedState: Codable {
         do {
             try context.delete(model: StoredPosture.self)
             state = SavedState(); pendingMs = 0; pendingMetrics = nil
+            session = MonitoringSession()
             previousTimestamp = nil; previousZone = nil; metrics = nil
             _ = persist(); publish()
         } catch { context.rollback(); errorMessage = error.localizedDescription }
@@ -204,10 +237,13 @@ private struct SavedState: Codable {
             profile.payload = payload
             try context.save()
             savedPayload = payload; pendingMs = 0; pendingMetrics = nil
+            savedSession = session
             return true
         } catch {
             context.rollback()
             if let restored = try? JSONDecoder().decode(SavedState.self, from: savedPayload) { state = restored }
+            session = savedSession
+            session.interrupt()
             pendingMs = 0; pendingMetrics = nil; previousTimestamp = nil; previousZone = nil
             errorMessage = error.localizedDescription
             return false
@@ -225,14 +261,29 @@ private struct SavedState: Codable {
     }
     private func publish() {
         let date = now()
-        today = summary(date)
-        week = (0..<7).reversed().map { summary(calendar.date(byAdding: .day, value: -$0, to: date)!) }
-        coins = state.coins; dragonEnergy = state.energy; dragonLevel = state.level
-        ownedShopItems = state.owned; claimedTaskIDs = state.days[key(date)]?.claimed ?? []
-        calibration = state.calibration; alarmEnabled = state.alarm; language = state.language
-        liveActivitiesEnabled = state.liveActivities ?? true
-        skeletonEnabled = state.skeleton ?? true
-        consecutiveDays = 0
-        for day in week.reversed() { if day.safeSeconds > 0 { consecutiveDays += 1 } else { break } }
+        // Camera frames arrive much faster than the day, rewards or settings change.
+        // Keep the live session precise without invalidating every observer for each field.
+        let current = summary(date)
+        if today != current { today = current }
+        let days = (0..<7).reversed().map { summary(calendar.date(byAdding: .day, value: -$0, to: date)!) }
+        if week != days {
+            week = days
+            let streak = days.reversed().prefix { $0.safeSeconds > 0 }.count
+            if consecutiveDays != streak { consecutiveDays = streak }
+        }
+        if coins != state.coins { coins = state.coins }
+        if dragonEnergy != state.energy { dragonEnergy = state.energy }
+        if dragonLevel != state.level { dragonLevel = state.level }
+        if ownedShopItems != state.owned { ownedShopItems = state.owned }
+        let claimed = state.days[key(date)]?.claimed ?? []
+        if claimedTaskIDs != claimed { claimedTaskIDs = claimed }
+        if calibration != state.calibration { calibration = state.calibration }
+        if alarmEnabled != state.alarm { alarmEnabled = state.alarm }
+        if language != state.language { language = state.language }
+        if liveActivitiesEnabled != (state.liveActivities ?? true) { liveActivitiesEnabled = state.liveActivities ?? true }
+        if skeletonEnabled != (state.skeleton ?? true) { skeletonEnabled = state.skeleton ?? true }
+        if hapticsEnabled != (state.haptics ?? true) { hapticsEnabled = state.haptics ?? true }
+        if showAngles != (state.showAngles ?? false) { showAngles = state.showAngles ?? false }
+        if lastSession != state.lastSession { lastSession = state.lastSession }
     }
 }

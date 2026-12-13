@@ -25,7 +25,8 @@ struct HeadUpRootView: View {
                 }
 
                 TabView(selection: $selection) {
-                    ScanScreen(store: store, monitor: monitor, onCalibrate: { sheet = .calibration }, onGuide: { sheet = .guide })
+                    ScanScreen(store: store, monitor: monitor, onCalibrate: { sheet = .calibration },
+                               onGuide: { sheet = .guide }, onStats: { selection = 1 })
                         .tabItem { Label(copy.text("Scan", "掃描"), systemImage: "viewfinder") }
                         .tag(0)
                     StatsScreen(store: store, monitor: monitor, onStart: { selection = 0 }, onChallenges: { selection = 2 })
@@ -200,6 +201,9 @@ struct HeadUpSettingsView: View {
                         Text("English").tag(AppLanguage.english)
                     }
                     .accessibilityIdentifier("languagePicker")
+                    Toggle(copy.text("Posture haptics", "姿勢提醒震動"),
+                           isOn: Binding(get: { store.hapticsEnabled }, set: store.setHapticsEnabled))
+                        .accessibilityIdentifier("hapticsSetting")
                     Toggle(copy.text("Warning sound", "姿勢提醒音效"), isOn: Binding(get: { store.alarmEnabled }, set: store.setAlarmEnabled))
                     Toggle(copy.text("Show posture skeleton", "顯示姿勢骨架"),
                            isOn: Binding(get: { store.skeletonEnabled }, set: monitor.setSkeletonEnabled))

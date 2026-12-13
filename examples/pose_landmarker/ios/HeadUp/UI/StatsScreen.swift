@@ -11,7 +11,7 @@ struct StatsScreen: View {
     @State private var selectedDate: Date?
     @Environment(\.dynamicTypeSize) private var typeSize
     private var copy: HeadUpCopy { HeadUpCopy(language: store.language) }
-    private enum WeeklyMetric: Hashable { case share, time }
+    private enum WeeklyMetric: Hashable { case share, time, events }
     private var selectedDay: DailyPostureSummary {
         store.week.first { day in selectedDate.map { Calendar.current.isDate(day.date, inSameDayAs: $0) } ?? false } ?? store.today
     }
@@ -24,6 +24,9 @@ struct StatsScreen: View {
         HeadUpPage {
             HeadUpSectionTitle(title: copy.text("Your day, at a glance", "今天的姿勢表現"), symbol: "chart.bar.xaxis")
             todaySummary
+            if let session = store.lastSession {
+                SessionRecap(session: session, copy: copy)
+            }
             if store.today.totalTrackedSeconds > 0 { distribution }
             weeklyChart
             HeadUpCard {
@@ -82,7 +85,7 @@ struct StatsScreen: View {
     private var distribution: some View {
         HeadUpCard {
             VStack(alignment: .leading, spacing: 16) {
-                Text(copy.text("Where your time went", "今天的姿勢分布")).font(.headline)
+                Text(copy.text("Today's posture breakdown", "今天的姿勢分布")).font(.headline)
                 Chart {
                     SectorMark(angle: .value("Seconds", store.today.safeSeconds), innerRadius: .ratio(0.72), angularInset: 2)
                         .foregroundStyle(HeadUpStyle.safe)
@@ -110,17 +113,21 @@ struct StatsScreen: View {
                     metricPicker.pickerStyle(.segmented)
                 }
                 Chart(Array(store.week.enumerated()), id: \.element.id) { index, day in
-                    if day.totalTrackedSeconds > 0 {
-                        BarMark(x: .value("Day", index), y: .value("Value", chartValue(day)))
-                            .foregroundStyle(HeadUpStyle.cyan.gradient).cornerRadius(5)
+                    if !hasChartData(day) {
+                        PointMark(x: .value("Day", index), y: .value("Value", 0.0))
+                            .symbol { Capsule().fill(HeadUpStyle.secondary).frame(width: 12, height: 2) }
+                            .accessibilityLabel(dateLabel(day.date))
+                            .accessibilityValue(copy.text("No records", "無紀錄"))
+                    } else if chartValue(day) == 0 {
+                        PointMark(x: .value("Day", index), y: .value("Value", 0.0))
+                            .foregroundStyle(chartColor).symbolSize(28)
                             .accessibilityLabel(dateLabel(day.date))
                             .accessibilityValue(chartDescription(day))
-                        if chartValue(day) == 0 {
-                            PointMark(x: .value("Day", index), y: .value("Value", 0))
-                                .foregroundStyle(HeadUpStyle.cyan).symbolSize(28)
-                                .accessibilityLabel(dateLabel(day.date))
-                                .accessibilityValue(chartDescription(day))
-                        }
+                    } else {
+                        BarMark(x: .value("Day", index), y: .value("Value", chartValue(day)))
+                            .foregroundStyle(chartColor.gradient).cornerRadius(5)
+                            .accessibilityLabel(dateLabel(day.date))
+                            .accessibilityValue(chartDescription(day))
                     }
                 }
                 .chartXScale(domain: -0.5...6.5)
@@ -133,13 +140,13 @@ struct StatsScreen: View {
                     }
                 }
                 .chartYAxis {
-                    AxisMarks(position: .leading, values: .automatic(desiredCount: 4)) {
+                    AxisMarks(position: .leading, values: .automatic(minimumStride: 1.0, desiredCount: 4)) {
                         AxisGridLine().foregroundStyle(.white.opacity(0.08))
                         AxisValueLabel()
                     }
                 }
                 .frame(height: 170)
-                Text(copy.text(weeklyMetric == .share ? "Percent · blank days have no monitoring records." : "Minutes · blank days have no monitoring records.", weeklyMetric == .share ? "單位：% · 空白日期代表沒有偵測紀錄。" : "單位：分鐘 · 空白日期代表沒有偵測紀錄。"))
+                Text(chartCaption + copy.text(" A dot means zero. A dash means no data.", "圓點代表零，破折號代表無紀錄。"))
                     .font(.caption).foregroundStyle(HeadUpStyle.secondary)
                 Text(copy.text("Choose a day for details", "選一天，查看詳細紀錄"))
                     .font(.subheadline.weight(.medium))
@@ -156,15 +163,20 @@ struct StatsScreen: View {
                             }
                             .buttonStyle(.plain)
                             .accessibilityLabel(dateLabel(day.date))
-                            .accessibilityValue(day.totalTrackedSeconds > 0 ? chartDescription(day) : copy.text("No monitoring records", "沒有偵測紀錄"))
+                            .accessibilityValue(hasChartData(day) ? chartDescription(day) : copy.text("No records", "無紀錄"))
                             .accessibilityAddTraits(Calendar.current.isDate(day.date, inSameDayAs: selectedDay.date) ? .isSelected : [])
                         }
                     }
                 }
                 let chosen = snapshot(selectedDay)
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("\(dateLabel(selectedDay.date)) · \(chosen.goalText)").font(.subheadline.bold())
-                    summaryRow(copy.text("Good posture", "正確姿勢"), value: chosen.percentText, color: HeadUpStyle.safe)
+                    if weeklyMetric == .events {
+                        Text(dateLabel(selectedDay.date)).font(.subheadline.bold())
+                        summaryRow(copy.text("Poor posture events", "姿勢不良次數"), value: chartDescription(selectedDay), color: HeadUpStyle.danger)
+                    } else {
+                        Text("\(dateLabel(selectedDay.date)) · \(chosen.goalText)").font(.subheadline.bold())
+                        summaryRow(copy.text("Good posture", "正確姿勢"), value: chosen.percentText, color: HeadUpStyle.safe)
+                    }
                     summaryRow(copy.text("Valid monitoring", "有效偵測"), value: preciseDuration(selectedDay.totalTrackedSeconds), color: HeadUpStyle.cyan)
                 }
                 .padding(12).background(HeadUpStyle.top.opacity(0.65), in: RoundedRectangle(cornerRadius: 14))
@@ -174,21 +186,50 @@ struct StatsScreen: View {
 
     private var metricPicker: some View {
         Picker(copy.text("Chart metric", "圖表內容"), selection: $weeklyMetric) {
-            Text(copy.text("Good posture %", "正確比例")).tag(WeeklyMetric.share)
-            Text(copy.text("Monitored time", "偵測時間")).tag(WeeklyMetric.time)
+            Text(copy.text("Good %", "正確比例")).tag(WeeklyMetric.share)
+            Text(copy.text("Time", "偵測時間")).tag(WeeklyMetric.time)
+            Text(copy.text("Events", "不良次數"))
+                .accessibilityLabel(copy.text("Poor posture events", "姿勢不良次數"))
+                .tag(WeeklyMetric.events)
         }
         .accessibilityIdentifier("weeklyMetricPicker")
     }
 
+    private var chartColor: Color {
+        weeklyMetric == .events ? HeadUpStyle.danger : HeadUpStyle.cyan
+    }
+    private var chartCaption: String {
+        switch weeklyMetric {
+        case .share: return copy.text("Good posture as a percentage of monitored time.", "正確姿勢占有效偵測時間的百分比。")
+        case .time: return copy.text("Valid monitoring time in minutes.", "有效偵測時間以分鐘計。")
+        case .events: return copy.text("Each change to poor posture counts, even without a red reminder.", "每次轉為姿勢不良都會計次，即使未出現紅色提醒。")
+        }
+    }
+    private func hasChartData(_ day: DailyPostureSummary) -> Bool {
+        // A first reading can enter the poor zone before a whole second is recorded.
+        day.totalTrackedSeconds > 0 || (weeklyMetric == .events && day.dangerEvents > 0)
+    }
     private var chartMaximum: Double {
-        weeklyMetric == .share ? 100 : max(10, store.week.map { Double($0.totalTrackedSeconds) / 60 }.max() ?? 10)
+        switch weeklyMetric {
+        case .share: return 100
+        case .time: return max(10, store.week.map(chartValue).max() ?? 0)
+        case .events: return max(1, store.week.map(chartValue).max() ?? 0)
+        }
     }
     private func chartValue(_ day: DailyPostureSummary) -> Double {
-        weeklyMetric == .share ? Double(day.protectEyesPercent) : Double(day.totalTrackedSeconds) / 60
+        switch weeklyMetric {
+        case .share: return Double(day.protectEyesPercent)
+        case .time: return Double(day.totalTrackedSeconds) / 60
+        case .events: return Double(day.dangerEvents)
+        }
     }
     private func chartDescription(_ day: DailyPostureSummary) -> String {
-        guard day.totalTrackedSeconds > 0 else { return "—" }
-        return weeklyMetric == .share ? snapshot(day).percentText : preciseDuration(day.totalTrackedSeconds)
+        guard hasChartData(day) else { return "—" }
+        switch weeklyMetric {
+        case .share: return snapshot(day).percentText
+        case .time: return preciseDuration(day.totalTrackedSeconds)
+        case .events: return copy.text(day.dangerEvents == 1 ? "1 event" : "\(day.dangerEvents) events", "\(day.dangerEvents) 次")
+        }
     }
     private func preciseDuration(_ seconds: Int64) -> String {
         seconds > 0 && seconds < 60 ? copy.text("\(seconds) sec", "\(seconds) 秒") : copy.duration(seconds)
@@ -203,10 +244,18 @@ struct StatsScreen: View {
         return copy.text("\(claimed) of \(store.tasks.count) daily rewards claimed.", "今日已領取 \(claimed)／\(store.tasks.count) 項獎勵。")
     }
     private func summaryRow(_ title: String, value: String, color: Color) -> some View {
-        HStack(alignment: .firstTextBaseline) {
-            Label(title, systemImage: "circle.fill").font(.subheadline).foregroundStyle(color)
-            Spacer(minLength: 8)
-            Text(value).font(.subheadline.bold()).monospacedDigit()
+        let label = Label(title, systemImage: "circle.fill").font(.subheadline).foregroundStyle(color)
+        let reading = Text(value).font(.subheadline.bold()).monospacedDigit()
+        return ViewThatFits(in: .horizontal) {
+            HStack(alignment: .firstTextBaseline) {
+                label
+                Spacer(minLength: 8)
+                reading
+            }
+            VStack(alignment: .leading, spacing: 4) {
+                label
+                reading
+            }
         }
         .accessibilityElement(children: .combine)
     }
