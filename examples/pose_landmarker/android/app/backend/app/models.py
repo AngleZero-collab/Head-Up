@@ -1,7 +1,7 @@
 import uuid
 from datetime import date, datetime
 
-from sqlalchemy import BigInteger, Boolean, Date, DateTime, Float, ForeignKey, Integer, String, Uuid, UniqueConstraint, func
+from sqlalchemy import BigInteger, Boolean, Date, DateTime, Float, ForeignKey, Index, Integer, String, Uuid, UniqueConstraint, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
@@ -29,6 +29,7 @@ class User(Base):
     email: Mapped[str] = mapped_column(String(255), unique=True, index=True, nullable=False)
     display_name: Mapped[str] = mapped_column(String(100), nullable=True)
     hashed_password: Mapped[str] = mapped_column(String(255), nullable=False)
+    session_version: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
     subscription_tier: Mapped[str] = mapped_column(String(32), nullable=False, default="individual")
     role: Mapped[str] = mapped_column(String(32), nullable=False, default="user")
     family_id: Mapped[uuid.UUID] = mapped_column(
@@ -64,6 +65,31 @@ class DailyReport(Base):
     pet_exp: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
 
     user: Mapped[User] = relationship(back_populates="daily_reports")
+
+
+class SharedSample(Base):
+    """Individual readings explicitly shared by an authenticated member."""
+    __tablename__ = "shared_samples"
+    __table_args__ = (
+        Index("ix_samples_owner_day_time", "user_id", "record_date", "timestamp_ms"),
+        Index("ix_samples_day_time", "record_date", "timestamp_ms"),
+    )
+
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    sample_id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
+    record_date: Mapped[date] = mapped_column(Date)
+    timestamp_ms: Mapped[int] = mapped_column(BigInteger)
+    offset_minutes: Mapped[int]
+    duration_ms: Mapped[int]
+    zone: Mapped[str] = mapped_column(String(8))
+    angle: Mapped[int]
+    raw_angle: Mapped[float]
+    neck_flexion: Mapped[int]
+    shoulder_balance: Mapped[int]
+    screen_distance_cm: Mapped[int | None]
+    confidence: Mapped[float]
+    rapid_fall: Mapped[bool]
+    source: Mapped[str] = mapped_column(String(16))
 
 
 class School(Base):

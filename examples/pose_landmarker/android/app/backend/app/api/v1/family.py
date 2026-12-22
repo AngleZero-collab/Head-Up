@@ -228,6 +228,8 @@ async def join_family(
 ) -> FamilyAccountRead:
     if current_user.role == "guest":
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Guests must register before joining a family plan.")
+    if current_user.family_id is not None:
+        raise HTTPException(status_code=409, detail="Leave the current family before joining another one")
 
     result = await session.execute(
         select(Family).where(Family.invite_code == payload.invite_code.strip().upper())

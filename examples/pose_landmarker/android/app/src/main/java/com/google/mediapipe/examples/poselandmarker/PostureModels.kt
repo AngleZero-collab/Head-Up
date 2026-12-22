@@ -283,7 +283,7 @@ data class HeadUpUiState(
             ShopItem("voucher_711", 700, "voucher_711" in ownedShopItems, ShopItemCategory.VOUCHER),
             ShopItem("voucher_familymart", 700, "voucher_familymart" in ownedShopItems, ShopItemCategory.VOUCHER),
             ShopItem("voucher_pxmart", 900, "voucher_pxmart" in ownedShopItems, ShopItemCategory.VOUCHER),
-        )
+        ).filterNot { BuildConfig.PLAY_OFFLINE && it.category == ShopItemCategory.VOUCHER }
 }
 
 data class DailyPostureSummary(

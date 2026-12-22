@@ -1,0 +1,6 @@
+<resources>
+    <string name="stats_source_preset">資料來源：預設資料</string>
+    <string name="stats_source_records">資料來源：我的紀錄</string>
+    <string name="stats_preset_note">目前報表沒有可顯示的資料，先使用固定範例圖表，非個人量測；讀取到紀錄後會自動顯示你的數據。即時姿勢、帳戶資訊與每日任務仍使用實際資料。</string>
+    <string name="stats_records_note">下方報表使用你的本機紀錄，沒有紀錄的日期保持空白。</string>
+</resources>

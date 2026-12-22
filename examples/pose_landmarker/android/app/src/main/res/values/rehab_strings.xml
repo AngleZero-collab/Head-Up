@@ -1,7 +1,13 @@
 <resources>
     <string name="rehab_title">Relaxation &amp; eye care</string>
     <string name="rehab_intro">Small breaks, comfortable movement. Browse guidance at your own pace.</string>
-    <string name="rehab_preview">Relaxation and eye-care guide · no timer or activity recording</string>
+    <string name="rehab_preview">Reading and self-reported practice are recorded separately.</string>
+    <string name="course_history">Course history</string>
+    <string name="history_empty">No records for this account yet.</string>
+    <string name="practice_confirm">I completed the exercise · Save practice</string>
+    <string name="practice_saved">Practice logged (self-reported)</string>
+    <string name="latest_read">Last read · %1$s</string>
+    <string name="latest_practice">Last practice (self-reported) · %1$s</string>
     <string name="rehab_neck">Neck &amp; shoulders</string>
     <string name="rehab_eyes">Eye breaks</string>
     <string name="rehab_cdr">After CDR</string>
@@ -10,7 +16,7 @@
     <string name="rehab_next">Next step</string>
     <string name="rehab_finish">Finish reading</string>
     <string name="rehab_done">Reading complete</string>
-    <string name="rehab_done_note">You have reviewed this guide. This does not mean you performed an exercise; no activity was recorded.</string>
+    <string name="rehab_done_note">Reading saved. The app does not verify exercise performance.</string>
     <string name="rehab_list">Return to courses</string>
     <string name="rehab_read">Read guide</string>
     <string name="rehab_step">Step %1$d / %2$d</string>

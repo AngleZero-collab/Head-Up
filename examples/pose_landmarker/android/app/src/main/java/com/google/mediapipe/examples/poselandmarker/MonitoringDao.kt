@@ -20,11 +20,11 @@ interface MonitoringDao {
     @Query("SELECT * FROM posture_windows WHERE sessionId = :sessionId ORDER BY startTimeMs")
     fun windowsForSession(sessionId: String): List<PostureWindowEntity>
 
-    @Query("SELECT * FROM posture_windows WHERE isSynced = 0 ORDER BY startTimeMs LIMIT :limit")
-    fun unsyncedWindows(limit: Int): List<PostureWindowEntity>
+    @Query("SELECT * FROM posture_windows WHERE userId = :userId AND isSynced = 0 ORDER BY startTimeMs LIMIT :limit")
+    fun unsyncedWindows(userId: String, limit: Int): List<PostureWindowEntity>
 
-    @Query("UPDATE posture_windows SET isSynced = 1 WHERE windowId IN (:windowIds)")
-    fun markWindowsSynced(windowIds: List<String>)
+    @Query("UPDATE posture_windows SET isSynced = 1 WHERE userId = :userId AND windowId IN (:windowIds)")
+    fun markWindowsSynced(userId: String, windowIds: List<String>)
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     fun upsertDailyAggregate(aggregate: DailyPostureAggregateEntity)
@@ -35,11 +35,11 @@ interface MonitoringDao {
     @Query("SELECT * FROM daily_posture_aggregates WHERE userId = :userId AND recordDate >= :fromDate AND recordDate <= :toDate ORDER BY recordDate, mode")
     fun aggregatesBetween(userId: String, fromDate: String, toDate: String): List<DailyPostureAggregateEntity>
 
-    @Query("SELECT * FROM daily_posture_aggregates WHERE isSynced = 0 ORDER BY recordDate LIMIT :limit")
-    fun unsyncedAggregates(limit: Int): List<DailyPostureAggregateEntity>
+    @Query("SELECT * FROM daily_posture_aggregates WHERE userId = :userId AND isSynced = 0 ORDER BY recordDate LIMIT :limit")
+    fun unsyncedAggregates(userId: String, limit: Int): List<DailyPostureAggregateEntity>
 
-    @Query("UPDATE daily_posture_aggregates SET isSynced = 1, syncedAtMs = :syncedAtMs WHERE aggregateId IN (:aggregateIds)")
-    fun markAggregatesSynced(aggregateIds: List<String>, syncedAtMs: Long)
+    @Query("UPDATE daily_posture_aggregates SET isSynced = 1, syncedAtMs = :syncedAtMs WHERE userId = :userId AND idempotencyKey IN (:keys)")
+    fun markAggregatesSynced(userId: String, keys: List<String>, syncedAtMs: Long)
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     fun insertReminder(reminder: ReminderEventEntity)
@@ -86,28 +86,25 @@ interface MonitoringDao {
     @Query("DELETE FROM sync_queue WHERE queueId IN (:queueIds)")
     fun removeSyncItems(queueIds: List<String>)
 
-    @Query("DELETE FROM monitoring_sessions")
-    fun deleteSessions()
+    @Query("DELETE FROM monitoring_sessions WHERE userId = :userId")
+    fun deleteSessions(userId: String)
 
-    @Query("DELETE FROM posture_windows")
-    fun deleteWindows()
+    @Query("DELETE FROM posture_windows WHERE userId = :userId")
+    fun deleteWindows(userId: String)
 
-    @Query("DELETE FROM daily_posture_aggregates")
-    fun deleteAggregates()
+    @Query("DELETE FROM daily_posture_aggregates WHERE userId = :userId")
+    fun deleteAggregates(userId: String)
 
-    @Query("DELETE FROM reminder_events")
-    fun deleteReminders()
+    @Query("DELETE FROM reminder_events WHERE userId = :userId")
+    fun deleteReminders(userId: String)
 
-    @Query("DELETE FROM education_profiles")
-    fun deleteEducationProfiles()
+    @Query("DELETE FROM education_profiles WHERE userId = :userId")
+    fun deleteEducationProfiles(userId: String)
 
-    @Query("DELETE FROM challenge_enrollments")
-    fun deleteEnrollments()
+    @Query("DELETE FROM challenge_enrollments WHERE userId = :userId")
+    fun deleteEnrollments(userId: String)
 
-    @Query("DELETE FROM leaderboard_cache")
-    fun deleteLeaderboardCache()
-
-    @Query("DELETE FROM sync_queue")
-    fun deleteSyncQueue()
+    @Query("DELETE FROM leaderboard_cache WHERE instr(cacheKey, :userId || '|') = 1")
+    fun deleteLeaderboardCache(userId: String)
 }
 

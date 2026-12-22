@@ -2,11 +2,13 @@ package com.google.mediapipe.examples.poselandmarker
 
 import android.content.Context
 import android.content.SharedPreferences
+import android.os.Handler
 import android.os.Looper
 import android.util.Log
 import androidx.core.content.edit
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
+import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -66,12 +68,33 @@ object HeadUpRepository {
     private val databaseExecutor = Executors.newSingleThreadExecutor()
     private var lastDashboardRefreshMs = 0L
     private var lastUiMetricsDispatchMs = 0L
-    private var sharedPrefs: SharedPreferences? = null
+    private val mainThread by lazy { Handler(Looper.getMainLooper()) }
+    private val databaseError = MutableLiveData(false)
+    fun observeDatabaseError(): LiveData<Boolean> = databaseError
+    @Volatile private var sharedPrefs: SharedPreferences? = null
     @Volatile private var postureAlertActive = false
 
     fun observeState(): LiveData<HeadUpUiState> = stateLiveData
 
     fun observeDashboard(): LiveData<PostureDashboard> = dashboardLiveData
+
+    // Called under the same lock as recordMetrics so a sample cannot span two logins.
+    @Synchronized
+    fun onAccountChanged(context: Context) {
+        sharedPrefs = null
+        lastDashboardRefreshMs = 0
+        lastUiMetricsDispatchMs = 0
+        postureAlertActive = false
+        PostureAnalyzer.resetSmoothing()
+        val initial = if (HeadUpAuthStore.hasSession(context)) {
+            loadState(context).copy(metrics = PostureAnalyzer.defaultMetrics())
+        } else HeadUpUiState()
+        // Replace both visible and pending values from the previous account.
+        stateLiveData.value = initial
+        stateLiveData.postValue(initial)
+        dashboardLiveData.value = PostureDashboard()
+        databaseError.value = false
+    }
 
     @Synchronized
     fun currentState(context: Context): HeadUpUiState =
@@ -188,6 +211,7 @@ object HeadUpRepository {
         source: String,
     ): HeadUpUiState {
         val appContext = context.applicationContext
+        if (!HeadUpAuthStore.hasSession(appContext)) return HeadUpUiState()
         val previous = loadState(appContext)
         val now = metrics.timestampMs
         val elapsedMs = (now - previous.lastUpdatedMs).coerceIn(0L, MAX_RECORD_INTERVAL_MS)
@@ -222,6 +246,7 @@ object HeadUpRepository {
         stateLiveData.postValue(next)
 
         if (elapsedMs > 0L) {
+            LiveSharing.onReading(HeadUpAuthStore.currentUserId(appContext), metrics)
             val record = PostureRecordEntity(
                 userId = HeadUpAuthStore.currentUserId(appContext),
                 timestampMs = now,
@@ -242,7 +267,7 @@ object HeadUpRepository {
                 dao.insert(record)
                 if (now - lastDashboardRefreshMs >= 5_000L) {
                     lastDashboardRefreshMs = now
-                    refreshDashboardInternal(appContext, dao)
+                    refreshDashboardInternal(appContext, dao, record.userId)
                 }
             }
         }
@@ -380,32 +405,29 @@ object HeadUpRepository {
 
     fun refreshDashboard(context: Context) {
         val appContext = context.applicationContext
+        val owner = HeadUpAuthStore.currentUserId(appContext)
         executeDatabaseTask {
-            refreshDashboardInternal(appContext, PostureDatabase.getInstance(appContext).postureRecordDao())
+            refreshDashboardInternal(appContext, PostureDatabase.getInstance(appContext).postureRecordDao(), owner)
         }
     }
 
-    fun resetAllData(context: Context) {
+    fun resetCurrentAccount(context: Context, callback: (Boolean) -> Unit) {
         val appContext = context.applicationContext
-        getPrefs(appContext).edit { clear() }
-        postureAlertActive = false
-        stateLiveData.postValue(HeadUpUiState())
-        dashboardLiveData.postValue(PostureDashboard())
-        executeDatabaseTask {
-            val database = PostureDatabase.getInstance(appContext)
-            database.postureRecordDao().deleteAll()
-            database.monitoringDao().run {
-                deleteSessions()
-                deleteWindows()
-                deleteAggregates()
-                deleteReminders()
-                deleteEducationProfiles()
-                deleteEnrollments()
-                deleteLeaderboardCache()
-                deleteSyncQueue()
+        val owner = HeadUpAuthStore.currentUserId(appContext)
+        val accountPrefs = getPrefs(appContext)
+        MonitoringSessionRecorder.afterPendingWrites {
+            executeDatabaseTask(onError = { callback(false) }) {
+                PostureDatabase.getInstance(appContext).resetUser(owner)
+                File(appContext.cacheDir, "exports").listFiles()?.filter { it.extension == "csv" }?.forEach { it.delete() }
+                check(accountPrefs.edit().clear().commit())
+                mainThread.post {
+                    if (owner == HeadUpAuthStore.currentUserId(appContext)) {
+                        onAccountChanged(appContext)
+                        callback(true)
+                    }
+                }
             }
         }
-        PostureAnalyzer.resetSmoothing()
     }
 
     fun setForegroundScanActive(context: Context, active: Boolean) {
@@ -505,7 +527,7 @@ object HeadUpRepository {
     }
 
     fun isWarningOverlayEnabled(context: Context): Boolean =
-        getPrefs(context).getBoolean(KEY_WARNING_OVERLAY_ENABLED, true)
+        getPrefs(context).getBoolean(KEY_WARNING_OVERLAY_ENABLED, !BuildConfig.PLAY_OFFLINE)
 
     fun setWarningOverlayEnabled(context: Context, enabled: Boolean) {
         getPrefs(context).edit { putBoolean(KEY_WARNING_OVERLAY_ENABLED, enabled) }
@@ -513,7 +535,7 @@ object HeadUpRepository {
     }
 
     fun isPetOverlayEnabled(context: Context): Boolean =
-        getPrefs(context).getBoolean(KEY_PET_OVERLAY_ENABLED, true)
+        getPrefs(context).getBoolean(KEY_PET_OVERLAY_ENABLED, !BuildConfig.PLAY_OFFLINE)
 
     fun setPetOverlayEnabled(context: Context, enabled: Boolean) {
         getPrefs(context).edit { putBoolean(KEY_PET_OVERLAY_ENABLED, enabled) }
@@ -541,69 +563,103 @@ object HeadUpRepository {
         getPrefs(context).edit { putInt(KEY_SELECTED_DELEGATE, delegate) }
     }
 
-    fun getAllRecordsAsCsv(context: Context, callback: (String) -> Unit) {
+    fun exportRecords(context: Context, onError: () -> Unit, callback: (File) -> Unit) {
         val appContext = context.applicationContext
-        executeDatabaseTask {
-            val records = PostureDatabase.getInstance(appContext).postureRecordDao()
-                .recordsBetween(0, System.currentTimeMillis())
+        val owner = HeadUpAuthStore.currentUserId(appContext)
+        executeDatabaseTask(onError) {
+            val dao = PostureDatabase.getInstance(appContext).postureRecordDao()
             val dateFormat = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault())
-            val csv = buildString {
-                append("time,user_id,angle,raw_angle,neck_flexion,shoulder_balance,screen_distance_cm,zone,source,rapid_fall,synced\n")
-                records.forEach { record ->
-                    append(dateFormat.format(Date(record.timestampMs)))
-                    append(",${record.userId},${record.angleDegrees},${record.rawAngleDegrees}")
-                    append(",${record.neckFlexionDegrees},${record.shoulderBalanceDegrees}")
-                    append(",${record.screenDistanceCm ?: ""},${record.zone},${record.source}")
-                    append(",${record.isRapidFall},${record.isSynced}\n")
+            val exportDir = File(appContext.cacheDir, "exports").apply { mkdirs() }
+            exportDir.listFiles()?.filter { it.extension == "csv" }?.forEach { it.delete() }
+            val file = File.createTempFile("Head-Up-", ".csv", exportDir)
+            try {
+                file.bufferedWriter().use { writer ->
+                    writer.appendLine(if (BuildConfig.PLAY_OFFLINE)
+                        "time,angle,raw_angle,neck_flexion,shoulder_balance,screen_distance_cm,zone,source,rapid_fall"
+                    else "time,user_id,angle,raw_angle,neck_flexion,shoulder_balance,screen_distance_cm,zone,source,rapid_fall,synced")
+                    var timestamp = Long.MIN_VALUE
+                    var id = 0L
+                    while (true) {
+                        val rows = dao.exportPage(owner, timestamp, id)
+                        if (rows.isEmpty()) break
+                        rows.forEach { record ->
+                            writer.append(dateFormat.format(Date(record.timestampMs)))
+                            if (!BuildConfig.PLAY_OFFLINE) writer.append(",${record.userId}")
+                            writer.append(",${record.angleDegrees},${record.rawAngleDegrees}")
+                            writer.append(",${record.neckFlexionDegrees},${record.shoulderBalanceDegrees}")
+                            writer.append(",${record.screenDistanceCm ?: ""},${record.zone},${record.source}")
+                            writer.append(",${record.isRapidFall}")
+                            if (!BuildConfig.PLAY_OFFLINE) writer.append(",${record.isSynced}")
+                            writer.appendLine()
+                        }
+                        timestamp = rows.last().timestampMs
+                        id = rows.last().id
+                    }
+                }
+            } catch (error: Exception) {
+                file.delete()
+                throw error
+            }
+            mainThread.post {
+                if (owner == HeadUpAuthStore.currentUserId(appContext)) callback(file) else file.delete()
+            }
+        }
+    }
+
+    fun getRecordStats(context: Context, onError: () -> Unit, callback: (count: Int, unsynced: Int) -> Unit) {
+        val appContext = context.applicationContext
+        val owner = HeadUpAuthStore.currentUserId(appContext)
+        executeDatabaseTask(onError) {
+            val dao = PostureDatabase.getInstance(appContext).postureRecordDao()
+            val count = dao.count(owner)
+            val unsynced = dao.unsyncedCount(owner)
+            mainThread.post {
+                if (owner == HeadUpAuthStore.currentUserId(appContext)) {
+                    databaseError.value = false
+                    callback(count, unsynced)
                 }
             }
-            callback(csv)
         }
     }
 
-    fun getRecordStats(context: Context, callback: (count: Int, unsynced: Int, sizeKb: Long) -> Unit) {
-        val appContext = context.applicationContext
-        executeDatabaseTask {
-            val dao = PostureDatabase.getInstance(appContext).postureRecordDao()
-            val count = dao.recordsBetween(0, System.currentTimeMillis()).size
-            val unsynced = dao.unsyncedCount()
-            val sizeKb = PostureDatabase.databaseFile(appContext).length() / 1024L
-            callback(count, unsynced, sizeKb)
-        }
-    }
-
-    private fun refreshDashboardInternal(context: Context, dao: PostureRecordDao) {
+    private fun refreshDashboardInternal(context: Context, dao: PostureRecordDao, owner: String) {
         val todayStart = startOfDay(System.currentTimeMillis())
         val firstDay = addDays(todayStart, -6)
-        val records = dao.recordsBetween(firstDay, addDays(todayStart, 1))
         val healthSummaries = (0..6).map { index ->
             val dayStart = addDays(firstDay, index)
             val dayEnd = addDays(dayStart, 1)
-            summarizeHealthDay(dayStart, records.filter { it.timestampMs in dayStart until dayEnd })
+            summarizeHealthDay(dayStart, dao.recordsBetween(owner, dayStart, dayEnd))
         }
         val summaries = healthSummaries.map { it.toDailyPostureSummary() }
 
-        dashboardLiveData.postValue(
-            PostureDashboard(
-                today = summaries.lastOrNull() ?: DailyPostureSummary(todayStart, 0L, 0L, 0L, 0),
-                week = summaries,
-                todayHealth = healthSummaries.lastOrNull() ?: emptyHealthSummary(todayStart),
-                weekHealth = healthSummaries,
-                insights = generateInsights(context, healthSummaries),
-            ),
+        val dashboard = PostureDashboard(
+            today = summaries.lastOrNull() ?: DailyPostureSummary(todayStart, 0L, 0L, 0L, 0),
+            week = summaries,
+            todayHealth = healthSummaries.lastOrNull() ?: emptyHealthSummary(todayStart),
+            weekHealth = healthSummaries,
+            insights = generateInsights(context, healthSummaries),
         )
-        dao.deleteOlderThan(addDays(todayStart, -HISTORY_RETENTION_DAYS))
+        if (!BuildConfig.PLAY_OFFLINE && !CloudSave.preserveHistory(context, owner)) {
+            dao.deleteOlderThan(owner, addDays(todayStart, -HISTORY_RETENTION_DAYS))
+        }
 
         var trackedDays = 0
         for (summary in summaries.asReversed()) {
             if (summary.safeSeconds + summary.warningSeconds + summary.dangerSeconds <= 0L) break
             trackedDays++
         }
-        val state = loadState(context)
-        if (state.consecutiveDays != trackedDays) {
-            val next = state.copy(consecutiveDays = trackedDays)
-            saveState(context, next)
-            stateLiveData.postValue(next)
+        mainThread.post {
+            if (!HeadUpAuthStore.hasSession(context) || owner != HeadUpAuthStore.currentUserId(context)) return@post
+            databaseError.value = false
+            dashboardLiveData.value = dashboard
+            synchronized(this) {
+                val state = loadState(context)
+                if (state.consecutiveDays != trackedDays) {
+                    val next = state.copy(consecutiveDays = trackedDays)
+                    saveState(context, next)
+                    stateLiveData.postValue(next)
+                }
+            }
         }
     }
 
@@ -800,19 +856,31 @@ object HeadUpRepository {
         }
     }
 
-    private fun getPrefs(context: Context): SharedPreferences =
+    internal fun getPrefs(context: Context): SharedPreferences =
         sharedPrefs ?: synchronized(this) {
             sharedPrefs ?: createEncryptedPrefs(context.applicationContext).also { sharedPrefs = it }
         }
 
-    private fun createEncryptedPrefs(context: Context): SharedPreferences =
-        HeadUpPrefs.encryptedOrPrivate(context.applicationContext, PREFS_NAME)
+    private fun createEncryptedPrefs(context: Context): SharedPreferences {
+        val owner = HeadUpAuthStore.currentUserId(context)
+        val legacy = HeadUpPrefs.encryptedOrPrivate(context, PREFS_NAME)
+        // Bind pre-upgrade preferences only to a session that existed at upgrade time.
+        val ownerKey = "legacy_owner"
+        if (!legacy.contains(ownerKey)) {
+            val previousOwner = if (HeadUpAuthStore.hasSession(context)) owner else ""
+            legacy.edit { putString(ownerKey, previousOwner) }
+        }
+        return if (legacy.getString(ownerKey, null) == owner) legacy
+        else HeadUpPrefs.encryptedOrPrivate(context, "${PREFS_NAME}_$owner")
+    }
 
-    private fun executeDatabaseTask(task: () -> Unit) {
+    private fun executeDatabaseTask(onError: () -> Unit = {}, task: () -> Unit) {
         databaseExecutor.execute {
             try {
                 task()
             } catch (error: Exception) {
+                databaseError.postValue(true)
+                mainThread.post { onError() }
                 Log.e(TAG, "Posture database task failed.", error)
             }
         }

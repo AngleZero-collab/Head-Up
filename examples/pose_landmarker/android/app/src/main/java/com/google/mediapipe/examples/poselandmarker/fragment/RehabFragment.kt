@@ -21,13 +21,15 @@ import com.google.mediapipe.examples.poselandmarker.HeadUpRepository
 import com.google.mediapipe.examples.poselandmarker.HeadUpUiState
 import com.google.mediapipe.examples.poselandmarker.databinding.FragmentRehabBinding
 
-/** Session-only reading UI: it never writes exercise, health, or reward records. */
+/** Reading history is separate from a member's voluntary report of actual practice. */
 class RehabFragment : Fragment() {
     private var binding: FragmentRehabBinding? = null
     private var category = 0
     private var courseIndex = -1
     private var step = 0
     private var completed = false
+    private var practiced = false
+    private lateinit var history: ActivityHistory
     private var guardianMetric: TextView? = null
     private var reminderDialog: androidx.appcompat.app.AlertDialog? = null
 
@@ -39,11 +41,13 @@ class RehabFragment : Fragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
-        savedInstanceState?.let {
+        history = ActivityHistory(requireContext())
+        savedInstanceState?.takeIf { it.getString("historyOwner") == history.owner }?.let {
             category = it.getInt("category").coerceIn(0, 2)
             courseIndex = it.getInt("course", -1).takeIf { n -> n in RehabCourses.all.indices } ?: -1
             step = it.getInt("step").coerceIn(0, 2)
             completed = it.getBoolean("completed")
+            practiced = it.getBoolean("practiced")
         }
         binding!!.rehabBack.setOnClickListener { back() }
         requireActivity().onBackPressedDispatcher.addCallback(viewLifecycleOwner, object : OnBackPressedCallback(true) {
@@ -58,6 +62,8 @@ class RehabFragment : Fragment() {
         outState.putInt("course", courseIndex)
         outState.putInt("step", step)
         outState.putBoolean("completed", completed)
+        outState.putBoolean("practiced", practiced)
+        outState.putString("historyOwner", history.owner)
         super.onSaveInstanceState(outState)
     }
 
@@ -161,6 +167,21 @@ class RehabFragment : Fragment() {
 
     private fun renderList(parent: LinearLayout) {
         label(parent, R.string.rehab_intro)
+        val entries = history.list(ActivityHistory.COURSES)
+        button(parent, R.string.course_history) {
+            val titles = RehabCourses.all.associate { it.id to it.title }
+            val rows = history.list(ActivityHistory.COURSES).mapNotNull { entry ->
+                val title = titles[entry.item] ?: return@mapNotNull null
+                val kind = when (entry.outcome) {
+                    "read" -> R.string.rehab_done
+                    "practice" -> R.string.practice_saved
+                    else -> return@mapNotNull null
+                }
+                getString(title) + " · " + getString(kind) + "\n" + requireContext().historyDate(entry.atMs)
+            }
+            reminderDialog?.dismiss()
+            reminderDialog = requireContext().showHistory(R.string.course_history, rows)
+        }
         // Vertical choices stay readable at large font sizes and narrow screen widths.
         listOf(R.string.guardian_spine, R.string.guardian_vision, R.string.rehab_cdr).forEachIndexed { i, title ->
             button(parent, title) { category = i; render() }.apply {
@@ -187,6 +208,12 @@ class RehabFragment : Fragment() {
                 illustration(item)
                 label(item, course.title, 21f, true)
                 label(item, course.summary)
+                entries.firstOrNull { it.item == course.id && it.outcome == "read" }?.let {
+                    label(item, getString(R.string.latest_read, requireContext().historyDate(it.atMs)), 14f)
+                }
+                entries.firstOrNull { it.item == course.id && it.outcome == "practice" }?.let {
+                    label(item, getString(R.string.latest_practice, requireContext().historyDate(it.atMs)), 14f)
+                }
                 button(item, R.string.rehab_read) {
                     courseIndex = index; step = 0; completed = false; render()
                 }
@@ -216,6 +243,16 @@ class RehabFragment : Fragment() {
         if (completed) {
             label(item, R.string.rehab_done, 22f, true)
             label(item, R.string.rehab_done_note)
+            if (course.allowsPractice) {
+                if (practiced) label(item, R.string.practice_saved, 16f, true)
+                else button(item, R.string.practice_confirm) {
+                    if (!practiced) {
+                        practiced = true
+                        history.add(ActivityHistory.COURSES, ActivityEntry(System.currentTimeMillis(), course.id, "practice"))
+                        render()
+                    }
+                }
+            }
             button(item, R.string.rehab_list) { back() }
             return
         }
@@ -226,7 +263,12 @@ class RehabFragment : Fragment() {
         if (category != 1) label(item, if (category == 0) R.string.rehab_neck_caution else R.string.rehab_cdr_caution, 14f)
         button(item, R.string.rehab_previous) { if (step > 0) { step--; render() } }.isEnabled = step > 0
         button(item, if (step == course.steps.lastIndex) R.string.rehab_finish else R.string.rehab_next) {
-            if (step == course.steps.lastIndex) completed = true else step++
+            if (step == course.steps.lastIndex) {
+                if (completed) return@button
+                completed = true
+                practiced = false
+                history.add(ActivityHistory.COURSES, ActivityEntry(System.currentTimeMillis(), course.id, "read"))
+            } else step++
             render()
         }
         source(parent)

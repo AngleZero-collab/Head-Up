@@ -38,13 +38,18 @@ object MonitoringInsightsRepository {
         context: Context,
         fromDate: String,
         toDate: String,
-        callback: (GuardEffectivenessReport) -> Unit,
+        callback: (GuardEffectivenessReport?) -> Unit,
     ) {
         val appContext = context.applicationContext
+        val owner = HeadUpAuthStore.currentUserId(appContext)
         executor.execute {
-            val rows = PostureDatabase.getInstance(appContext).monitoringDao()
-                .aggregatesBetween(HeadUpAuthStore.currentUserId(appContext), fromDate, toDate)
-            callback(buildReport(fromDate, toDate, rows))
+            val rows = try {
+                PostureDatabase.getInstance(appContext).monitoringDao().aggregatesBetween(owner, fromDate, toDate)
+            } catch (_: Exception) {
+                callback(null)
+                return@execute
+            }
+            if (owner == HeadUpAuthStore.currentUserId(appContext)) callback(buildReport(fromDate, toDate, rows))
         }
     }
 

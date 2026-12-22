@@ -15,14 +15,18 @@ import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
 import androidx.navigation.fragment.findNavController
 import com.google.mediapipe.examples.poselandmarker.FamilyJoinRequest
+import com.google.mediapipe.examples.poselandmarker.BuildConfig
 import com.google.mediapipe.examples.poselandmarker.GuestLoginRequest
 import com.google.mediapipe.examples.poselandmarker.HeadUpApiClient
 import com.google.mediapipe.examples.poselandmarker.HeadUpAuthStore
+import com.google.mediapipe.examples.poselandmarker.MainActivity
+import com.google.mediapipe.examples.poselandmarker.showPasswordRecovery
 import com.google.mediapipe.examples.poselandmarker.PostureSyncScheduler
 import com.google.mediapipe.examples.poselandmarker.R
 import com.google.mediapipe.examples.poselandmarker.RegisterRequest
 import com.google.mediapipe.examples.poselandmarker.databinding.FragmentLoginBinding
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.CancellationException
 import retrofit2.HttpException
 import java.net.ConnectException
 import java.net.SocketTimeoutException
@@ -37,12 +41,38 @@ class LoginFragment : Fragment() {
         container: ViewGroup?,
         savedInstanceState: Bundle?,
     ): View {
+        if (BuildConfig.PLAY_OFFLINE) return View(requireContext())
         _binding = FragmentLoginBinding.inflate(inflater, container, false)
         return binding.root
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
+        if (BuildConfig.PLAY_OFFLINE) {
+            if (!HeadUpAuthStore.hasSession(requireContext())) {
+                HeadUpAuthStore.startGuestSession(requireContext())
+            }
+            navigateToNext()
+            return
+        }
+        if (HeadUpAuthStore.isSignedIn(requireContext())) {
+            navigateToNext()
+            return
+        }
+        if (HeadUpAuthStore.needsLogin(requireContext())) {
+            binding.emailInput.setText(HeadUpAuthStore.email(requireContext()))
+            binding.loginHint.setText(R.string.account_expired)
+            if (HeadUpAuthStore.grant(requireContext()) != null) {
+                setAuthButtonsEnabled(false)
+                viewLifecycleOwner.lifecycleScope.launch {
+                    try {
+                        if (HeadUpAuthStore.freshSession(requireContext()) != null) navigateToNext()
+                    } finally {
+                        setAuthButtonsEnabled(true)
+                    }
+                }
+            }
+        }
 
         binding.guestButton.setOnClickListener {
             startGuest()
@@ -62,6 +92,12 @@ class LoginFragment : Fragment() {
             if (!validateInput(email, password)) return@setOnClickListener
             showRegistrationPlanDialog(email, password)
         }
+        binding.recoveryButton.setOnClickListener {
+            (activity as? MainActivity)?.showPasswordRecovery(binding.emailInput.text.toString().trim()) { address ->
+                _binding?.emailInput?.setText(address)
+                _binding?.passwordInput?.text?.clear()
+            }
+        }
     }
 
     private fun validateInput(email: String, password: String): Boolean {
@@ -69,7 +105,7 @@ class LoginFragment : Fragment() {
             Toast.makeText(requireContext(), R.string.login_invalid_email, Toast.LENGTH_SHORT).show()
             return false
         }
-        if (password.length < 8) {
+        if (password.length !in 8..128) {
             Toast.makeText(requireContext(), R.string.login_invalid_password, Toast.LENGTH_SHORT).show()
             return false
         }
@@ -82,9 +118,11 @@ class LoginFragment : Fragment() {
         viewLifecycleOwner.lifecycleScope.launch {
             try {
                 val token = HeadUpApiClient.service.login(email, password)
-                saveToken(token)
+                saveToken(token, email)
                 Toast.makeText(requireContext(), R.string.login_success, Toast.LENGTH_SHORT).show()
                 navigateToNext()
+            } catch (error: CancellationException) {
+                throw error
             } catch (error: HttpException) {
                 val message = if (error.code() == 401) {
                     getString(R.string.login_bad_credentials)
@@ -111,8 +149,6 @@ class LoginFragment : Fragment() {
         setAuthButtonsEnabled(false)
         val appContext = requireContext().applicationContext
         HeadUpAuthStore.startGuestSession(appContext)
-        PostureSyncScheduler.schedulePeriodic(appContext)
-        PostureSyncScheduler.enqueueOneTime(appContext)
         Toast.makeText(requireContext(), R.string.login_quick_use_started, Toast.LENGTH_LONG).show()
         navigateToNext()
     }
@@ -127,9 +163,10 @@ class LoginFragment : Fragment() {
                     GuestLoginRequest(HeadUpAuthStore.deviceUserId(appContext)),
                 )
                 saveToken(token)
-                PostureSyncScheduler.enqueueOneTime(appContext)
                 Toast.makeText(requireContext(), R.string.login_guest_synced, Toast.LENGTH_SHORT).show()
                 navigateToNext()
+            } catch (error: CancellationException) {
+                throw error
             } catch (error: Exception) {
                 HeadUpAuthStore.startGuestSession(appContext)
                 val message = when (error) {
@@ -261,19 +298,26 @@ class LoginFragment : Fragment() {
                     return@launch
                 }
                 val token = HeadUpApiClient.service.login(email, password)
-                saveToken(token)
+                saveToken(token, email)
                 if (!inviteCode.isNullOrBlank()) {
-                    val account = HeadUpApiClient.authenticatedService(appContext).joinFamily(
-                        FamilyJoinRequest(
-                            inviteCode = inviteCode,
-                            displayName = displayName,
-                        ),
-                    )
-                    saveFamilyAccount(account)
-                    Toast.makeText(requireContext(), R.string.family_join_success, Toast.LENGTH_SHORT).show()
+                    try {
+                        val account = HeadUpApiClient.authenticatedService(appContext).joinFamily(
+                            FamilyJoinRequest(inviteCode = inviteCode, displayName = displayName),
+                        )
+                        saveFamilyAccount(account)
+                        Toast.makeText(requireContext(), R.string.family_join_success, Toast.LENGTH_SHORT).show()
+                    } catch (error: CancellationException) {
+                        throw error
+                    } catch (_: Exception) {
+                        Toast.makeText(requireContext(), R.string.account_invite_retry, Toast.LENGTH_LONG).show()
+                        navigateToNext()
+                        return@launch
+                    }
                 }
-                Toast.makeText(requireContext(), R.string.register_success, Toast.LENGTH_SHORT).show()
+                Toast.makeText(requireContext(), R.string.mail_verify_after_register, Toast.LENGTH_LONG).show()
                 navigateToNext()
+            } catch (error: CancellationException) {
+                throw error
             } catch (error: Exception) {
                 val message = when (error) {
                     is ConnectException, is SocketTimeoutException, is UnknownHostException ->
@@ -288,7 +332,7 @@ class LoginFragment : Fragment() {
         }
     }
 
-    private fun saveToken(token: com.google.mediapipe.examples.poselandmarker.TokenResponse) {
+    private fun saveToken(token: com.google.mediapipe.examples.poselandmarker.TokenResponse, email: String? = null) {
         HeadUpAuthStore.saveSession(
             requireContext(),
             token.accessToken,
@@ -297,7 +341,11 @@ class LoginFragment : Fragment() {
             token.role,
             token.displayName,
             token.familyId,
+            token.expiresIn,
+            email,
+            token.refreshToken,
         )
+        PostureSyncScheduler.enqueueOneTime(requireContext())
     }
 
     private fun saveFamilyAccount(account: com.google.mediapipe.examples.poselandmarker.FamilyAccountResponse) {
@@ -313,6 +361,7 @@ class LoginFragment : Fragment() {
 
     private fun setAuthButtonsEnabled(enabled: Boolean) {
         _binding?.loginButton?.isEnabled = enabled
+        _binding?.recoveryButton?.isEnabled = enabled
         _binding?.registerButton?.isEnabled = enabled
         _binding?.quickUseButton?.isEnabled = enabled
         _binding?.guestButton?.isEnabled = enabled

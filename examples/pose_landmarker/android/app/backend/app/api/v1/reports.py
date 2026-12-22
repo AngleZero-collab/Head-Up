@@ -1,3 +1,5 @@
+import uuid
+
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
@@ -6,14 +8,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.database import get_db_session
 from app.dependencies import get_current_admin_user, get_current_user
 from app.models import DailyReport, User
-from app.schemas import DailyReportAdminRead, DailyReportCreate, DailyReportRead, ReportsSyncResponse
+from app.schemas import DailyReportAdminRead, DailyReportRead, DailyReportUpload, ReportsSyncResponse
 
 router = APIRouter(prefix="/reports", tags=["reports"])
 
 
 @router.post("/sync", response_model=ReportsSyncResponse, status_code=status.HTTP_200_OK)
 async def sync_daily_reports(
-    reports: list[DailyReportCreate],
+    reports: list[DailyReportUpload],
     session: AsyncSession = Depends(get_db_session),
     current_user: User = Depends(get_current_user),
 ) -> ReportsSyncResponse:
@@ -25,19 +27,20 @@ async def sync_daily_reports(
             detail="A sync payload can contain at most 366 daily reports.",
         )
 
-    daily_reports = [
-        DailyReport(
-            user_id=current_user.id,
-            record_date=report.record_date,
-            slouch_count=report.slouch_count,
-            ai_intercept_rate=report.ai_intercept_rate,
-            pet_exp=report.pet_exp,
-        )
-        for report in reports
-    ]
-
+    # A day can contain many partial uploads. Only identical batch IDs are retries.
+    pending = {}
+    for report in reports:
+        report_id = uuid.uuid5(current_user.id, str(report.batch_id)) if report.batch_id else uuid.uuid4()
+        pending[report_id] = report.model_dump(exclude={"batch_id"})
     try:
-        session.add_all(daily_reports)
+        existing = await session.scalars(
+            select(DailyReport.id).where(DailyReport.user_id == current_user.id, DailyReport.id.in_(pending.keys()))
+        )
+        for report_id in existing:
+            pending.pop(report_id)
+        session.add_all(
+            DailyReport(id=key, user_id=current_user.id, **values) for key, values in pending.items()
+        )
         await session.commit()
     except SQLAlchemyError as exc:
         await session.rollback()
@@ -46,7 +49,7 @@ async def sync_daily_reports(
             detail="Unable to sync daily reports",
         ) from exc
 
-    return ReportsSyncResponse(inserted=len(daily_reports))
+    return ReportsSyncResponse(inserted=len(pending))
 
 
 @router.get("/me", response_model=list[DailyReportRead])

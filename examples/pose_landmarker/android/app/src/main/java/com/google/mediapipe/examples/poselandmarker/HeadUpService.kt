@@ -154,6 +154,7 @@ class HeadUpService : Service(), LifecycleOwner, PoseLandmarkerHelper.Landmarker
 
     override fun onCreate() {
         super.onCreate()
+        LiveSharing.attach(this)
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_CREATE)
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_START)
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_RESUME)
@@ -1076,6 +1077,7 @@ class HeadUpService : Service(), LifecycleOwner, PoseLandmarkerHelper.Landmarker
     }
 
     override fun onDestroy() {
+        LiveSharing.detach(this)
         isCameraPaused = true
         toneGenerator?.release()
         toneGenerator = null

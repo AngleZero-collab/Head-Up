@@ -1,0 +1,9 @@
+<resources>
+    <string name="play_privacy">隱私權政策與健康資訊</string>
+    <string name="play_privacy_body">Head Up 離線版\n\n相機及動作感測器在這支手機上估算姿勢、肩膀平衡及視距。影像只在記憶體內即時分析，App 不儲存或傳送影像。主動開始監控後，切換到其他 App 時前鏡頭仍會運作。從通知或頂端按鈕停止監控後，離開掃描頁即可關閉相機。可自行開啟懸浮提醒，讓提示顯示在其他 App 上方。\n\n此版本免登入，無廣告、雲端同步或分析資料上傳。手機會保存監控時間、量測值、提醒、設定、校準、本機識別碼、寵物進度及課程活動。紀錄與進度會保留到你重設資料或清除 App 儲存空間為止。\n\n在「設定 → 資料管理」可自行匯出 CSV，你選擇的 App 將取得檔案副本。「重設本機資料」能清除紀錄及進度，已匯出的副本無法收回。如需刪除所有資料，可在 Android 設定清除本 App 的儲存空間。\n\nHead Up 並非醫療器材，無法診斷、治療、治癒或預防疾病。醫療建議、診斷及治療請諮詢醫療專業人員。術後活動請依照個人醫療團隊的指示。\n\n一般隱私問題可至 github.com/AngleZero-collab/Head-Up/issues 聯絡。這是公開討論區，請勿張貼個人或健康資料。</string>
+    <string name="play_empty_stats">還沒有量測紀錄。點選頂端的開始按鈕，累積自己的姿勢趨勢。</string>
+    <string name="play_guard_title">開始使用相機監控姿勢？</string>
+    <string name="play_guard_body">切換到其他 App 時前鏡頭仍會運作，量測結果保存在這支手機。請允許通知，方便查看監控狀態及隨時停止。</string>
+    <string name="play_notifications_needed">請先開啟通知，再啟動背景監控。你仍可在掃描頁查看即時姿勢。</string>
+    <string name="play_local_records">這支手機有 %1$d 筆姿勢紀錄。CSV 包含量測時間、角度、視距及提醒。請只選擇可信任的 App 接收檔案副本。</string>
+</resources>

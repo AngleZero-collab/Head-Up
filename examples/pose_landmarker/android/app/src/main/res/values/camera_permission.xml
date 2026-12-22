@@ -1,0 +1,13 @@
+<resources>
+    <string name="camera_access_title">Use the camera for posture scans</string>
+    <string name="camera_access_purpose">The camera estimates head tilt, shoulder balance and screen distance. Images are processed on this device, never saved or uploaded.</string>
+    <string name="camera_access_local">When you start monitoring, posture readings and durations are saved on this device for your charts and reminders.</string>
+    <string name="camera_access_sync">Monitoring saves readings and durations for your charts and reminders. Signed-in accounts sync summaries to the server. Sharing detailed records or live readings with administrators is optional.</string>
+    <string name="camera_access_background">If you start monitoring, the front camera stays active when you switch apps. Tap Stop at the top of the app to end monitoring. Leave Scan to close the camera.</string>
+    <string name="camera_access_allow">Allow camera access</string>
+    <string name="camera_access_skip">Continue without the camera</string>
+    <string name="camera_access_denied">Camera access is off. You can still use Challenges. If Android no longer prompts you, open app settings and choose Permissions, then Camera.</string>
+    <string name="camera_access_retry">Request camera access again</string>
+    <string name="camera_access_settings">Open app settings</string>
+    <string name="camera_access_manual_settings">Open Android Settings, select this app under Apps, then choose Permissions and Camera.</string>
+</resources>

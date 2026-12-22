@@ -1,7 +1,13 @@
 <resources>
     <string name="rehab_title">復健與護眼</string>
     <string name="rehab_intro">從一小段休息開始，找到舒適的節奏。</string>
-    <string name="rehab_preview">放鬆與護眼指引・不計時、不紀錄訓練</string>
+    <string name="rehab_preview">閱讀紀錄與自行回報的練習分開保存。</string>
+    <string name="course_history">我的課程紀錄</string>
+    <string name="history_empty">此帳號尚無紀錄。</string>
+    <string name="practice_confirm">我已完成練習，記錄一次</string>
+    <string name="practice_saved">練習完成（自行回報）</string>
+    <string name="latest_read">最近閱讀・%1$s</string>
+    <string name="latest_practice">最近練習（自行回報）・%1$s</string>
     <string name="rehab_neck">肩頸放鬆</string>
     <string name="rehab_eyes">護眼休息</string>
     <string name="rehab_cdr">CDR 術後</string>
@@ -10,7 +16,7 @@
     <string name="rehab_next">下一步</string>
     <string name="rehab_finish">完成閱讀</string>
     <string name="rehab_done">閱讀完成</string>
-    <string name="rehab_done_note">你已閱讀本課程。這不代表已完成實際訓練，也不會新增活動紀錄。</string>
+    <string name="rehab_done_note">已儲存閱讀紀錄。系統不會自動判定訓練是否完成。</string>
     <string name="rehab_list">返回課程列表</string>
     <string name="rehab_read">閱讀指引</string>
     <string name="rehab_step">步驟 %1$d／%2$d</string>

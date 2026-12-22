@@ -3,13 +3,14 @@ import hashlib
 import secrets
 import uuid
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, Header, HTTPException, status
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import get_settings
+from app.api.v1.mail_auth import router as mail_router
 from app.database import get_db_session
 from app.dependencies import get_current_user
 from app.family_utils import generate_unique_invite_code
@@ -18,12 +19,13 @@ from app.schemas import GuestLoginRequest, TokenResponse, UserCreate, UserRead
 from app.security import create_access_token, hash_password, verify_password
 
 router = APIRouter(prefix="/auth", tags=["auth"])
+router.include_router(mail_router)
 
 
 def token_for_user(user: User) -> TokenResponse:
     settings = get_settings()
     expires = timedelta(minutes=settings.access_token_expire_minutes)
-    token = create_access_token(subject=str(user.id), expires_delta=expires)
+    token = create_access_token(subject=str(user.id), expires_delta=expires, session_version=user.session_version)
     return TokenResponse(
         access_token=token,
         expires_in=settings.access_token_expire_minutes * 60,
@@ -82,17 +84,22 @@ async def register(
 async def login(
     form_data: OAuth2PasswordRequestForm = Depends(),
     session: AsyncSession = Depends(get_db_session),
+    x_headup_mobile: str | None = Header(None),
 ) -> TokenResponse:
-    result = await session.execute(select(User).where(User.email == form_data.username.lower()))
+    result = await session.execute(select(User).where(User.email == form_data.username.strip().lower()))
     user = result.scalar_one_or_none()
-    if user is None or not verify_password(form_data.password, user.hashed_password):
+    if user is None or user.role == "guest" or not verify_password(form_data.password, user.hashed_password):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Incorrect email or password",
             headers={"WWW-Authenticate": "Bearer"},
         )
 
-    return token_for_user(user)
+    token = token_for_user(user)
+    if x_headup_mobile == "1":
+        from app.api.v1.sessions import issue
+        token.refresh_token = await issue(session, user)
+    return token
 
 
 @router.post("/guest", response_model=TokenResponse)
@@ -104,6 +111,8 @@ async def guest_login(
     result = await session.execute(select(User).where(User.email == email))
     user = result.scalar_one_or_none()
     if user is not None:
+        if user.role != "guest":
+            raise HTTPException(status_code=409, detail="Guest account conflict")
         return token_for_user(user)
 
     user = User(
@@ -121,7 +130,7 @@ async def guest_login(
         await session.rollback()
         result = await session.execute(select(User).where(User.email == email))
         user = result.scalar_one_or_none()
-        if user is None:
+        if user is None or user.role != "guest":
             raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Guest account conflict")
     except SQLAlchemyError as exc:
         await session.rollback()

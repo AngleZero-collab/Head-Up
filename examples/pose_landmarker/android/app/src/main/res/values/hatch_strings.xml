@@ -6,7 +6,11 @@
 
     <string name="hatch_kicker">A LITTLE HABIT, A NEW COMPANION</string>
 
-    <string name="hatch_demo">Hatching experience · fixed example progress, not your activity record</string>
+    <string name="hatch_demo">Progress uses your monitoring history. Hatch anytime to meet the Sunny Gold Dragon.</string>
+    <string name="hatch_history">Hatching history</string>
+    <string name="hatch_loading">Loading progress…</string>
+    <string name="hatch_days">Daily goal streak · %1$d / %2$d days with 30 minutes of good posture</string>
+    <string name="hatch_minutes">Good posture · %1$d / %2$d min</string>
 
     <string name="hatch_hint">Build up healthy habits over time. Take regular breaks; there is no need to stay on screen.</string>
 
@@ -60,31 +64,21 @@
 
     <string name="hatch_white_requirement">1 hour of accumulated good posture</string>
 
-    <string name="hatch_white_progress">30 / 60 min · fixed example</string>
-
     <string name="hatch_silver">Silver egg</string>
 
     <string name="hatch_silver_requirement">5 hours of accumulated good posture</string>
-
-    <string name="hatch_silver_progress">2 / 5 hours · fixed example</string>
 
     <string name="hatch_gold">Gold egg</string>
 
     <string name="hatch_gold_requirement">24 hours of accumulated good posture</string>
 
-    <string name="hatch_gold_progress">12 / 24 hours · fixed example</string>
-
     <string name="hatch_platinum">Platinum egg</string>
 
     <string name="hatch_platinum_requirement">Meet your daily goal for 7 consecutive days</string>
 
-    <string name="hatch_platinum_progress">4 / 7 days · fixed example</string>
-
     <string name="hatch_diamond">Diamond egg</string>
 
     <string name="hatch_diamond_requirement">100 hours of good posture or a special health-education achievement</string>
-
-    <string name="hatch_diamond_progress">68 / 100 hours · fixed example</string>
 
     <string name="hatch_chapter_0_title">The mist arrives</string>
 

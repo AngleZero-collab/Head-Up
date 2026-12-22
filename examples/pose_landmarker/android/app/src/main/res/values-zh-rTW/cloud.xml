@@ -1,0 +1,25 @@
+<resources>
+    <string name="cloud_settings">雲端與帳號</string>
+    <string name="cloud_login">請先登入正式帳號。</string>
+    <string name="cloud_wait">正在連線，請稍候…</string>
+    <string name="cloud_error">操作未完成，請檢查連線後重試。</string>
+    <string name="cloud_verify">請先驗證電子信箱。</string>
+    <string name="cloud_conflict">雲端已有不同版本，請先重新查看並還原，再進行備份。</string>
+    <string name="cloud_start">開啟即時分享</string>
+    <string name="cloud_stop">關閉即時分享</string>
+    <string name="cloud_save">備份與還原</string>
+    <string name="cloud_live_notice">在 App 開啟或背景監控時，約每 8 秒向系統管理員和目前家庭管理員分享在線狀態、監控時長、姿勢、角度及視距。不含影像。此裝置會取代先前分享的裝置，可隨時關閉。</string>
+    <string name="cloud_stop_notice">停止回報並移除即時狀態。已同步的統計及另行分享的明細會保留。</string>
+    <string name="cloud_done">已完成</string>
+    <string name="cloud_empty">目前沒有雲端存檔</string>
+    <string name="cloud_latest">%1$s %2$s · %3$d 筆姿勢紀錄</string>
+    <string name="cloud_upload">立即備份</string>
+    <string name="cloud_disable">關閉自動備份</string>
+    <string name="cloud_auto">開啟自動備份</string>
+    <string name="cloud_restore">還原到此手機</string>
+    <string name="cloud_remove">刪除雲端存檔</string>
+    <string name="cloud_restore_notice">合併此帳號的歷史、已擁有物品及課程紀錄，並以雲端的寵物狀態、裝備及金幣取代本機設定。請先停止監控。</string>
+    <string name="cloud_remove_notice">永久刪除此帳號的雲端存檔並關閉本機自動備份。手機資料及另行同步的統計與分享明細會保留。</string>
+    <string name="cloud_disable_notice">停止此裝置的排程，保留現有雲端存檔。</string>
+    <string name="cloud_notice">將目前帳號的姿勢及監控歷史、課程、孵蛋、寵物、裝備、校園設定與進度存入私人備份，不含相機影像和密碼。開啟自動備份後，約每 6 小時在網路與電量允許時更新。</string>
+</resources>

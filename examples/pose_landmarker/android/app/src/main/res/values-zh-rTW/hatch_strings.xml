@@ -6,7 +6,11 @@
 
     <string name="hatch_kicker">每一點好習慣，都在孕育新夥伴</string>
 
-    <string name="hatch_demo">孵化體驗・進度為固定範例，非個人紀錄</string>
+    <string name="hatch_demo">進度依帳號的監控統計計算。可隨時體驗孵化，固定孵出晴金龍。</string>
+    <string name="hatch_history">我的孵化紀錄</string>
+    <string name="hatch_loading">正在讀取孵化進度…</string>
+    <string name="hatch_days">連續達標 %1$d／%2$d 天・每日 30 分鐘正確姿勢</string>
+    <string name="hatch_minutes">累計正確姿勢 %1$d／%2$d 分鐘</string>
 
     <string name="hatch_hint">好習慣可以分次累積，記得適時休息，不必為了集蛋持續使用螢幕。</string>
 
@@ -60,31 +64,21 @@
 
     <string name="hatch_white_requirement">累積 1 小時正確姿勢</string>
 
-    <string name="hatch_white_progress">30／60 分鐘・固定範例</string>
-
     <string name="hatch_silver">銀色蛋</string>
 
     <string name="hatch_silver_requirement">累積 5 小時正確姿勢</string>
-
-    <string name="hatch_silver_progress">2／5 小時・固定範例</string>
 
     <string name="hatch_gold">金色蛋</string>
 
     <string name="hatch_gold_requirement">累積 24 小時正確姿勢</string>
 
-    <string name="hatch_gold_progress">12／24 小時・固定範例</string>
-
     <string name="hatch_platinum">白金蛋</string>
 
     <string name="hatch_platinum_requirement">連續 7 天達成每日目標</string>
 
-    <string name="hatch_platinum_progress">4／7 天・固定範例</string>
-
     <string name="hatch_diamond">鑽石蛋</string>
 
     <string name="hatch_diamond_requirement">累積 100 小時正確姿勢，或達成特殊衛教成就</string>
-
-    <string name="hatch_diamond_progress">68／100 小時・固定範例</string>
 
     <string name="hatch_chapter_0_title">迷霧降臨</string>
 

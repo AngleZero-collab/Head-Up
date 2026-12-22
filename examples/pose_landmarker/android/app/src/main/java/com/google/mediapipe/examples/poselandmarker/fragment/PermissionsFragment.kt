@@ -16,78 +16,102 @@
 package com.google.mediapipe.examples.poselandmarker.fragment
 
 import android.Manifest
+import android.content.ActivityNotFoundException
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Bundle
+import android.provider.Settings
+import android.view.View
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
+import androidx.core.view.isVisible
 import androidx.fragment.app.Fragment
-import androidx.lifecycle.lifecycleScope
-import androidx.navigation.Navigation
+import androidx.navigation.NavOptions
+import androidx.navigation.fragment.findNavController
+import com.google.mediapipe.examples.poselandmarker.BuildConfig
+import com.google.mediapipe.examples.poselandmarker.MainActivity
 import com.google.mediapipe.examples.poselandmarker.R
+import com.google.mediapipe.examples.poselandmarker.databinding.FragmentCameraPermissionBinding
 
-private val PERMISSIONS_REQUIRED = arrayOf(Manifest.permission.CAMERA)
+class PermissionsFragment : Fragment(R.layout.fragment_camera_permission) {
+    private var denied = false
 
-class PermissionsFragment : Fragment() {
-
-    private val requestPermissionLauncher =
-        registerForActivityResult(
-            ActivityResultContracts.RequestPermission()
-        ) { isGranted: Boolean ->
-            if (isGranted) {
-                Toast.makeText(
-                    context,
-                    "Permission request granted",
-                    Toast.LENGTH_LONG
-                ).show()
-                navigateToCamera()
-            } else {
-                Toast.makeText(
-                    context,
-                    "Permission request denied",
-                    Toast.LENGTH_LONG
-                ).show()
-            }
-        }
-
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        when (PackageManager.PERMISSION_GRANTED) {
-            ContextCompat.checkSelfPermission(
-                requireContext(),
-                Manifest.permission.CAMERA
-            ) -> {
-                navigateToCamera()
-            }
-            else -> {
-                requestPermissionLauncher.launch(
-                    Manifest.permission.CAMERA
-                )
-            }
-        }
+    private val cameraRequest = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        denied = !granted
+        if (isResumed) updateAccess()
     }
 
-    private fun navigateToCamera() {
-        lifecycleScope.launchWhenStarted {
-            val navController = Navigation.findNavController(
-                requireActivity(),
-                R.id.fragment_container
-            )
-            if (navController.currentDestination?.id == R.id.permissions_fragment) {
-                navController.navigate(R.id.action_permissions_to_camera)
+    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        super.onViewCreated(view, savedInstanceState)
+        if (BuildConfig.PLAY_OFFLINE) {
+            FragmentCameraPermissionBinding.bind(view).readPrivacy.apply {
+                isVisible = true
+                setOnClickListener { (activity as? MainActivity)?.showLocalPrivacy() }
             }
         }
+        denied = savedInstanceState?.getBoolean(KEY_DENIED) ?: denied
+        val binding = FragmentCameraPermissionBinding.bind(view)
+        binding.dataUse.setText(
+            if (BuildConfig.PLAY_OFFLINE) R.string.camera_access_local else R.string.camera_access_sync,
+        )
+        binding.requestCamera.setOnClickListener { cameraRequest.launch(Manifest.permission.CAMERA) }
+        binding.openAppSettings.setOnClickListener {
+            try {
+                startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${requireContext().packageName}")))
+            } catch (_: ActivityNotFoundException) {
+                Toast.makeText(requireContext(), R.string.camera_access_manual_settings, Toast.LENGTH_LONG).show()
+            }
+        }
+        binding.skipCamera.setOnClickListener { continueWithoutCamera() }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putBoolean(KEY_DENIED, denied)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // Returning from Android settings can grant access without an activity result.
+        updateAccess()
+    }
+
+    private fun updateAccess() {
+        val nav = findNavController()
+        if (nav.currentDestination?.id != R.id.permissions_fragment || parentFragmentManager.isStateSaved) return
+        if (hasPermissions(requireContext())) {
+            nav.navigate(R.id.action_permissions_to_camera)
+            return
+        }
+        val binding = FragmentCameraPermissionBinding.bind(requireView())
+        binding.deniedNotice.isVisible = denied
+        binding.openAppSettings.isVisible = denied
+        binding.requestCamera.setText(if (denied) R.string.camera_access_retry else R.string.camera_access_allow)
+    }
+
+    private fun continueWithoutCamera() {
+        val nav = findNavController()
+        if (nav.currentDestination?.id != R.id.permissions_fragment) return
+        val previous = nav.previousBackStackEntry?.destination?.id
+        if (previous != null && previous != R.id.camera_fragment) {
+            nav.popBackStack()
+            return
+        }
+        // On first launch there is no previous page. Never pop back to a scan without access.
+        val options = NavOptions.Builder()
+            .setPopUpTo(previous ?: R.id.permissions_fragment, true)
+            .setLaunchSingleTop(true)
+            .build()
+        nav.navigate(R.id.challenge_fragment, null, options)
     }
 
     companion object {
+        private const val KEY_DENIED = "camera_access_denied"
 
-        /** Convenience method used to check if all permissions required by this app are granted */
-        fun hasPermissions(context: Context) = PERMISSIONS_REQUIRED.all {
-            ContextCompat.checkSelfPermission(
-                context,
-                it
-            ) == PackageManager.PERMISSION_GRANTED
-        }
+        fun hasPermissions(context: Context) =
+            ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
     }
 }

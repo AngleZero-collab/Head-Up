@@ -16,29 +16,39 @@ import androidx.appcompat.app.AlertDialog
 import androidx.core.view.ViewCompat
 import com.google.android.material.button.MaterialButton
 import com.google.mediapipe.examples.poselandmarker.R
+import com.google.mediapipe.examples.poselandmarker.PostureDatabase
 import com.google.mediapipe.examples.poselandmarker.databinding.DialogDragonStoryBinding
 import com.google.mediapipe.examples.poselandmarker.databinding.LayoutChallengeHatchBinding
 import kotlin.math.sin
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Locale
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
-/** Presentation-only preview. Never reads or writes rewards, posture data or pet inventory. */
+/** Keeps an account history without changing rewards, energy or pet inventory. */
 internal class ChallengeHatchUi(private val binding: LayoutChallengeHatchBinding) {
     private data class Egg(
-        val name: Int, val requirement: Int, val progressLabel: Int,
-        val progress: Int, val color: Int, val rates: List<Int>?,
+        val id: String, val name: Int, val requirement: Int,
+        val goal: Int, val color: Int, val rates: List<Int>?,
     )
 
     private val context = binding.root.context
+    private val history = ActivityHistory(context)
+    private var progress: HatchProgress? = null
+    private var progressError = false
     private val eggs = listOf(
-        Egg(R.string.hatch_white, R.string.hatch_white_requirement, R.string.hatch_white_progress,
-            50, Color.rgb(235, 242, 249), listOf(90, 9, 1)),
-        Egg(R.string.hatch_silver, R.string.hatch_silver_requirement, R.string.hatch_silver_progress,
-            40, Color.rgb(170, 194, 217), listOf(60, 35, 5)),
-        Egg(R.string.hatch_gold, R.string.hatch_gold_requirement, R.string.hatch_gold_progress,
-            50, Color.rgb(255, 209, 102), listOf(20, 65, 15)),
-        Egg(R.string.hatch_platinum, R.string.hatch_platinum_requirement, R.string.hatch_platinum_progress,
-            57, Color.rgb(197, 175, 255), null),
-        Egg(R.string.hatch_diamond, R.string.hatch_diamond_requirement, R.string.hatch_diamond_progress,
-            68, Color.rgb(103, 224, 255), listOf(0, 40, 60)),
+        Egg("white", R.string.hatch_white, R.string.hatch_white_requirement,
+            60, Color.rgb(235, 242, 249), listOf(90, 9, 1)),
+        Egg("silver", R.string.hatch_silver, R.string.hatch_silver_requirement,
+            300, Color.rgb(170, 194, 217), listOf(60, 35, 5)),
+        Egg("gold", R.string.hatch_gold, R.string.hatch_gold_requirement,
+            1440, Color.rgb(255, 209, 102), listOf(20, 65, 15)),
+        Egg("platinum", R.string.hatch_platinum, R.string.hatch_platinum_requirement,
+            7, Color.rgb(197, 175, 255), null),
+        Egg("diamond", R.string.hatch_diamond, R.string.hatch_diamond_requirement,
+            6000, Color.rgb(103, 224, 255), listOf(0, 40, 60)),
     )
     private val chapters = listOf(
         Triple(R.string.hatch_chapter_0_title, R.string.hatch_chapter_0_body, R.string.hatch_chapter_0_action),
@@ -48,9 +58,10 @@ internal class ChallengeHatchUi(private val binding: LayoutChallengeHatchBinding
         Triple(R.string.hatch_chapter_4_title, R.string.hatch_chapter_4_body, R.string.hatch_chapter_4_action),
     )
     private val choices = mutableListOf<MaterialButton>()
-    private var selected = 4
+    private var selected = eggs.indexOfFirst { it.id == history.selectedEgg }.takeIf { it >= 0 } ?: eggs.lastIndex
     private var animation: ValueAnimator? = null
     private var storyDialog: AlertDialog? = null
+    private var historyDialog: AlertDialog? = null
 
     init {
         eggs.forEachIndexed { index, egg ->
@@ -63,17 +74,30 @@ internal class ChallengeHatchUi(private val binding: LayoutChallengeHatchBinding
                 layoutParams = LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
                 ).apply { marginEnd = dp(8) }
-                setOnClickListener { selectEgg(index) }
+                setOnClickListener {
+                    selectEgg(index)
+                    history.selectedEgg = egg.id
+                }
             }
             choices += choice
             binding.eggChoices.addView(choice)
         }
-        binding.hatchButton.setOnClickListener { hatch() }
-        binding.replayButton.setOnClickListener { hatch() }
+        binding.hatchButton.setOnClickListener { hatch(replay = false) }
+        binding.replayButton.setOnClickListener { hatch(replay = true) }
+        binding.hatchHistoryButton.setOnClickListener {
+            val rows = history.list(ActivityHistory.HATCHES).mapNotNull { entry ->
+                val egg = eggs.firstOrNull { it.id == entry.item } ?: return@mapNotNull null
+                if (entry.outcome != "sunny_gold") return@mapNotNull null
+                context.getString(egg.name) + " · " + context.getString(R.string.hatch_dragon) +
+                    "\n" + context.historyDate(entry.atMs)
+            }
+            historyDialog?.dismiss()
+            historyDialog = context.showHistory(R.string.hatch_history, rows)
+        }
         binding.storyButton.setOnClickListener { showStory() }
         binding.resultStoryButton.setOnClickListener { showStory() }
         selectEgg(selected)
-        // The initial diamond selection should be visible in the horizontal list.
+        // Keep the restored selection visible.
         binding.eggChoices.post {
             (binding.eggChoices.parent as HorizontalScrollView).scrollTo(choices[selected].left, 0)
         }
@@ -88,9 +112,7 @@ internal class ChallengeHatchUi(private val binding: LayoutChallengeHatchBinding
         resetStage()
         binding.eggName.setText(egg.name)
         binding.eggRequirement.setText(egg.requirement)
-        binding.eggProgress.progress = egg.progress
-        binding.eggProgressLabel.setText(egg.progressLabel)
-        binding.eggProgress.contentDescription = context.getString(egg.progressLabel)
+        renderProgress()
         binding.eggImage.imageTintList = ColorStateList.valueOf(egg.color)
         binding.eggImage.imageTintMode = PorterDuff.Mode.MULTIPLY
         binding.eggRates.text = egg.rates?.let {
@@ -104,6 +126,43 @@ internal class ChallengeHatchUi(private val binding: LayoutChallengeHatchBinding
                 if (i == index) Color.rgb(43, 64, 98) else Color.rgb(19, 31, 54),
             )
         }
+    }
+
+    suspend fun refreshProgress() {
+        val app = context.applicationContext
+        val result = withContext(Dispatchers.IO) {
+            try {
+                val now = Calendar.getInstance()
+                val today = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(now.time)
+                val totals = PostureDatabase.getInstance(app).monitoringDao()
+                    .aggregatesBetween(history.owner, "1970-01-01", today)
+                    .groupBy { it.recordDate }.mapValues { (_, rows) -> rows.sumOf { it.greenSeconds } }
+                HatchProgress.fromDaily(totals, now)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                null
+            }
+        }
+        if (!history.isCurrent()) return
+        progress = result
+        progressError = result == null
+        renderProgress()
+    }
+
+    private fun renderProgress() {
+        val egg = eggs[selected]
+        val streak = egg.id == "platinum"
+        val value = if (streak) progress?.consecutiveDays?.toLong() else progress?.goodMinutes
+        val label = when {
+            progressError -> context.getString(R.string.account_storage_error)
+            value == null -> context.getString(R.string.hatch_loading)
+            else -> context.getString(if (streak) R.string.hatch_days else R.string.hatch_minutes, value, egg.goal)
+        }
+        binding.eggProgress.max = egg.goal
+        binding.eggProgress.progress = (value ?: 0L).coerceIn(0L, egg.goal.toLong()).toInt()
+        binding.eggProgressLabel.text = label
+        binding.eggProgress.contentDescription = label
     }
 
     private fun resetStage() {
@@ -123,7 +182,7 @@ internal class ChallengeHatchUi(private val binding: LayoutChallengeHatchBinding
         choices.forEach { it.isEnabled = true }
     }
 
-    private fun hatch() {
+    private fun hatch(replay: Boolean) {
         if (animation != null) return
         resetStage()
         binding.hatchButton.isEnabled = false
@@ -145,6 +204,9 @@ internal class ChallengeHatchUi(private val binding: LayoutChallengeHatchBinding
                 override fun onAnimationEnd(animator: Animator) {
                     animation = null
                     resetStage()
+                    ActivityEntry.hatch(System.currentTimeMillis(), eggs[selected].id, replay)?.let {
+                        history.add(ActivityHistory.HATCHES, it)
+                    }
                     binding.eggStage.visibility = View.GONE
                     binding.hatchButton.visibility = View.GONE
                     binding.hatchResultPanel.visibility = View.VISIBLE
@@ -167,8 +229,9 @@ internal class ChallengeHatchUi(private val binding: LayoutChallengeHatchBinding
         if (storyDialog != null) return
         val story = DialogDragonStoryBinding.inflate(LayoutInflater.from(context))
         ViewCompat.setAccessibilityHeading(story.chapterTitle, true)
-        var chapter = 0
+        var chapter = history.chapter.coerceIn(0, chapters.lastIndex)
         fun renderChapter() {
+            history.chapter = chapter
             val page = chapters[chapter]
             story.chapterCounter.text = context.getString(R.string.hatch_chapter_count, chapter + 1, chapters.size)
             story.chapterTitle.setText(page.first)
@@ -187,7 +250,10 @@ internal class ChallengeHatchUi(private val binding: LayoutChallengeHatchBinding
         }
         story.previousButton.setOnClickListener { if (chapter > 0) { chapter--; renderChapter() } }
         story.nextButton.setOnClickListener {
-            if (chapter == chapters.lastIndex) dialog.dismiss() else { chapter++; renderChapter() }
+            if (chapter == chapters.lastIndex) {
+                history.chapter = 0
+                dialog.dismiss()
+            } else { chapter++; renderChapter() }
         }
         story.closeButton.setOnClickListener { dialog.dismiss() }
         renderChapter()
@@ -223,6 +289,8 @@ internal class ChallengeHatchUi(private val binding: LayoutChallengeHatchBinding
         }
         storyDialog?.dismiss()
         storyDialog = null
+        historyDialog?.dismiss()
+        historyDialog = null
     }
 
     fun dispose() = pause()

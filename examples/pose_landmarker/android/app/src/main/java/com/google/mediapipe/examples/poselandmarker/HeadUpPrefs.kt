@@ -9,27 +9,32 @@ import androidx.security.crypto.MasterKey
 object HeadUpPrefs {
     private const val TAG = "HeadUpPrefs"
     private const val FALLBACK_SUFFIX = "_private_fallback"
-    private val encryptedUnavailable = mutableSetOf<String>()
+    private val stores = mutableMapOf<String, SharedPreferences>()
 
-    fun encryptedOrPrivate(context: Context, prefsName: String): SharedPreferences {
-        val appContext = context.applicationContext
-        if (!encryptedUnavailable.contains(prefsName)) {
-            try {
-                val masterKey = MasterKey.Builder(appContext)
-                    .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
-                    .build()
-                return EncryptedSharedPreferences.create(
-                    appContext,
-                    prefsName,
-                    masterKey,
-                    EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
-                    EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM,
-                )
-            } catch (error: Exception) {
-                encryptedUnavailable += prefsName
-                Log.w(TAG, "Encrypted preferences unavailable for $prefsName; using private fallback.", error)
-            }
+    @Synchronized
+    fun encrypted(context: Context, prefsName: String): SharedPreferences =
+        stores.getOrPut(prefsName) {
+            val app = context.applicationContext
+            val masterKey = MasterKey.Builder(app)
+                .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
+                .build()
+            EncryptedSharedPreferences.create(
+                app, prefsName, masterKey,
+                EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+                EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM,
+            )
         }
-        return appContext.getSharedPreferences("$prefsName$FALLBACK_SUFFIX", Context.MODE_PRIVATE)
+
+    fun legacyFallback(context: Context, prefsName: String): SharedPreferences =
+        context.applicationContext.getSharedPreferences("$prefsName$FALLBACK_SUFFIX", Context.MODE_PRIVATE)
+
+    @Synchronized
+    fun encryptedOrPrivate(context: Context, prefsName: String): SharedPreferences {
+        return try {
+            encrypted(context, prefsName)
+        } catch (error: Exception) {
+            Log.w(TAG, "Encrypted preferences unavailable; using private settings.", error)
+            legacyFallback(context, prefsName)
+        }
     }
 }

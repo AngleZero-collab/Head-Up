@@ -27,12 +27,12 @@ import androidx.navigation.ui.setupWithNavController
 import com.google.android.material.materialswitch.MaterialSwitch
 import com.google.mediapipe.examples.poselandmarker.databinding.ActivityMainBinding
 import com.google.mediapipe.examples.poselandmarker.fragment.PermissionsFragment
-import java.io.File
 
 class MainActivity : AppCompatActivity() {
     private lateinit var binding: ActivityMainBinding
     private lateinit var navController: NavController
     private var suppressBackgroundGuardResume = false
+    private var pendingMonitorMode: MonitoringMode? = null
     private var pendingOverlayFeature: OverlayFeature? = null
 
     private enum class OverlayFeature {
@@ -47,7 +47,11 @@ class MainActivity : AppCompatActivity() {
                 if (granted) R.string.notification_permission_granted else R.string.notification_permission_denied,
                 Toast.LENGTH_SHORT,
             ).show()
-            checkAndPromptOverlayPermission()
+            val requested = pendingMonitorMode
+            pendingMonitorMode = null
+            if (!BuildConfig.PLAY_OFFLINE) checkAndPromptOverlayPermission()
+            else if (granted && requested != null) startMonitoringMode(requested)
+            else if (!granted && requested != null) showNotificationSettings()
         }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -79,8 +83,10 @@ class MainActivity : AppCompatActivity() {
         configurePressFeedback(binding.notificationButton, binding.stopGuardButton, binding.settingsButton)
         updateGuardButton()
         HeadUpRepository.observeState().observe(this) { updateGuardButton() }
-        PostureSyncScheduler.schedulePeriodic(this)
-        initPermissionFlow()
+        if (!BuildConfig.PLAY_OFFLINE) {
+            PostureSyncScheduler.schedulePeriodic(this)
+            initPermissionFlow()
+        }
     }
 
     fun startHeadUpService(action: String = HeadUpService.ACTION_PAUSE_CAMERA) {
@@ -123,6 +129,26 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showSettingsDialog() {
+        if (BuildConfig.PLAY_OFFLINE) {
+            val warning = if (HeadUpRepository.isWarningOverlayEnabled(this))
+                R.string.settings_warning_overlay_on else R.string.settings_warning_overlay_off
+            val pet = if (HeadUpRepository.isPetOverlayEnabled(this))
+                R.string.settings_pet_overlay_on else R.string.settings_pet_overlay_off
+            val entries = listOf<Pair<Int, () -> Unit>>(
+                R.string.settings_language to ::showLanguagePicker,
+                R.string.settings_monitoring_controls to ::showMonitoringControlsDialog,
+                warning to ::toggleWarningOverlay,
+                pet to ::togglePetOverlay,
+                R.string.settings_calibration to ::navigateToCalibration,
+                R.string.settings_data_management to ::showDataManagementDialog,
+                R.string.play_privacy to ::showLocalPrivacy,
+                R.string.settings_reset_data to ::confirmResetData,
+            )
+            AlertDialog.Builder(this).setTitle(R.string.settings_title)
+                .setItems(entries.map { getString(it.first) }.toTypedArray()) { _, i -> entries[i].second() }
+                .show()
+            return
+        }
         val items = arrayOf(
             getString(R.string.settings_account, HeadUpAuthStore.userLabel(this)),
             getString(R.string.settings_sync_now),
@@ -147,6 +173,7 @@ class MainActivity : AppCompatActivity() {
             getString(R.string.settings_data_management),
             getString(R.string.settings_logout),
             getString(R.string.settings_reset_data),
+            getString(R.string.cloud_settings),
         )
         AlertDialog.Builder(this)
             .setTitle(R.string.settings_title)
@@ -163,23 +190,32 @@ class MainActivity : AppCompatActivity() {
                     8 -> showDataManagementDialog()
                     9 -> confirmLogout()
                     10 -> confirmResetData()
+                    11 -> showCloudSettings()
                 }
             }
             .show()
     }
 
-    private fun showAccountDialog() {
+    fun showAccountDialog() {
+        val expired = HeadUpAuthStore.needsLogin(this)
+        val guest = HeadUpAuthStore.role(this) == "guest"
+        val canEdit = !guest && !expired
+        val status = when {
+            expired -> getString(R.string.account_expired)
+            guest && !HeadUpAuthStore.isSignedIn(this) -> getString(R.string.account_quick_use_permission)
+            guest -> getString(R.string.login_guest_synced)
+            else -> HeadUpAuthStore.email(this).orEmpty()
+        }
         AlertDialog.Builder(this)
-            .setTitle(R.string.account_title)
+            .setTitle(HeadUpAuthStore.userLabel(this))
             .setMessage(
-                getString(
-                    R.string.account_message,
-                    HeadUpAuthStore.currentUserId(this),
-                    HeadUpAuthStore.role(this),
-                    HeadUpAuthStore.subscriptionTier(this),
-                ),
+                status + "\n\n" + getString(R.string.account_message, HeadUpAuthStore.currentUserId(this),
+                    HeadUpAuthStore.role(this), HeadUpAuthStore.subscriptionTier(this)),
             )
-            .setPositiveButton(android.R.string.ok, null)
+            .setPositiveButton(if (canEdit) R.string.account_edit else R.string.account_switch) { _, _ ->
+                if (canEdit) showAccountEditor() else finishSession()
+            }
+            .setNegativeButton(android.R.string.cancel, null)
             .setNeutralButton(R.string.account_open_management) { _, _ ->
                 binding.navigation.selectedItemId = R.id.stats_fragment
             }
@@ -187,6 +223,10 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun enqueueManualSync() {
+        if (!HeadUpAuthStore.isSignedIn(this)) {
+            showAccountDialog()
+            return
+        }
         PostureSyncScheduler.enqueueOneTime(this)
         Toast.makeText(this, R.string.sync_queued, Toast.LENGTH_SHORT).show()
     }
@@ -196,20 +236,25 @@ class MainActivity : AppCompatActivity() {
             .setTitle(R.string.logout_title)
             .setMessage(R.string.logout_message)
             .setPositiveButton(R.string.logout_confirm) { _, _ ->
-                MonitoringSessionRecorder.stop(MonitoringMode.OFF)
-                HeadUpRepository.stopMonitoring(this)
-                HeadUpAuthStore.clearSession(this)
-                suppressBackgroundGuardResume = true
-                HeadUpRepository.setForegroundScanActive(this, false)
-                stopService(Intent(this, HeadUpService::class.java))
-                navigateToLogin()
+                finishSession()
                 Toast.makeText(this, R.string.logout_complete, Toast.LENGTH_SHORT).show()
             }
             .setNegativeButton(android.R.string.cancel, null)
             .show()
     }
 
-    private fun navigateToLogin() {
+    internal fun finishSession() {
+        LiveSharing.signOut(this)
+        MonitoringSessionRecorder.stop(MonitoringMode.OFF)
+        HeadUpRepository.stopMonitoring(this)
+        suppressBackgroundGuardResume = true
+        HeadUpRepository.setForegroundScanActive(this, false)
+        stopService(Intent(this, HeadUpService::class.java))
+        HeadUpAuthStore.clearSession(this)
+        // Discard saved bottom-navigation stacks as well as the visible destination.
+        for (index in 0 until binding.navigation.menu.size()) {
+            navController.clearBackStack(binding.navigation.menu.getItem(index).itemId)
+        }
         val options = NavOptions.Builder()
             .setLaunchSingleTop(true)
             .setPopUpTo(navController.graph.id, true)
@@ -267,6 +312,11 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    fun showLocalPrivacy() {
+        AlertDialog.Builder(this).setTitle(R.string.play_privacy)
+            .setMessage(R.string.play_privacy_body).setPositiveButton(android.R.string.ok, null).show()
+    }
+
     private fun toggleBackgroundGuard() {
         val enabled = HeadUpRepository.getMonitoringMode(this) != MonitoringMode.OFF
         if (enabled) {
@@ -278,22 +328,51 @@ class MainActivity : AppCompatActivity() {
                 navController.navigate(R.id.permissions_fragment)
                 return
             }
-            val mode = HeadUpRepository.getRequestedMonitoringMode(this)
-            HeadUpRepository.startMonitoring(this, mode)
-            suppressBackgroundGuardResume = false
-            val action = if (mode == MonitoringMode.GUARDING) {
-                HeadUpService.ACTION_START_GUARDING
-            } else {
-                HeadUpService.ACTION_START_OBSERVATION
-            }
-            startHeadUpService(action)
-            Toast.makeText(
-                this,
-                if (mode == MonitoringMode.GUARDING) R.string.guard_started else R.string.observation_started,
-                Toast.LENGTH_SHORT,
-            ).show()
+            requestMonitoring(HeadUpRepository.getRequestedMonitoringMode(this))
         }
         updateGuardButton()
+    }
+
+    private fun requestMonitoring(mode: MonitoringMode) {
+        if (!PermissionsFragment.hasPermissions(this)) {
+            navController.navigate(R.id.permissions_fragment)
+            return
+        }
+        if (!BuildConfig.PLAY_OFFLINE || HeadUpRepository.isMonitoringEnabled(this)) {
+            startMonitoringMode(mode)
+            return
+        }
+        AlertDialog.Builder(this).setTitle(R.string.play_guard_title)
+            .setMessage(R.string.play_guard_body)
+            .setNegativeButton(android.R.string.cancel, null)
+            .setPositiveButton(R.string.guard_start) { _, _ ->
+                if (Build.VERSION.SDK_INT >= 33 &&
+                    ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                ) {
+                    pendingMonitorMode = mode
+                    notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                } else startMonitoringMode(mode)
+            }.show()
+    }
+
+    private fun startMonitoringMode(mode: MonitoringMode) {
+        if (!PermissionsFragment.hasPermissions(this)) return
+        if (BuildConfig.PLAY_OFFLINE && !androidx.core.app.NotificationManagerCompat.from(this).areNotificationsEnabled()) {
+            showNotificationSettings()
+            return
+        }
+        suppressBackgroundGuardResume = false
+        HeadUpRepository.startMonitoring(this, mode)
+        val guard = mode == MonitoringMode.GUARDING
+        startHeadUpService(if (guard) HeadUpService.ACTION_START_GUARDING else HeadUpService.ACTION_START_OBSERVATION)
+        Toast.makeText(this, if (guard) R.string.guard_started else R.string.observation_started, Toast.LENGTH_SHORT).show()
+        updateGuardButton()
+    }
+
+    private fun showNotificationSettings() {
+        AlertDialog.Builder(this).setMessage(R.string.play_notifications_needed)
+            .setPositiveButton(R.string.settings_title) { _, _ -> openAppNotifications() }
+            .setNegativeButton(android.R.string.cancel, null).show()
     }
 
     private fun togglePetOverlay() {
@@ -401,14 +480,7 @@ class MainActivity : AppCompatActivity() {
                     }
                 } else {
                     val nextMode = if (guarding.isChecked) MonitoringMode.GUARDING else MonitoringMode.OBSERVATION
-                    HeadUpRepository.startMonitoring(this, nextMode)
-                    startHeadUpService(
-                        if (nextMode == MonitoringMode.GUARDING) {
-                            HeadUpService.ACTION_START_GUARDING
-                        } else {
-                            HeadUpService.ACTION_START_OBSERVATION
-                        },
-                    )
+                    requestMonitoring(nextMode)
                 }
                 updateGuardButton()
             }
@@ -416,13 +488,24 @@ class MainActivity : AppCompatActivity() {
             .show()
     }
 
+    private fun showStorageError() {
+        if (!isFinishing && !isDestroyed) {
+            Toast.makeText(this, R.string.account_storage_error, Toast.LENGTH_LONG).show()
+        }
+    }
+
     private fun showDataManagementDialog() {
-        HeadUpRepository.getRecordStats(this) { count, unsynced, sizeKb ->
+        HeadUpRepository.getRecordStats(this, ::showStorageError) { count, unsynced ->
             runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
                 AlertDialog.Builder(this)
                     .setTitle(R.string.data_management_title)
-                    .setMessage(getString(R.string.data_management_message, count, unsynced, sizeKb))
+                    .setMessage(if (BuildConfig.PLAY_OFFLINE) getString(R.string.play_local_records, count)
+                        else getString(R.string.data_management_message, count, unsynced))
                     .setPositiveButton(android.R.string.ok, null)
+                    .apply {
+                        if (!BuildConfig.PLAY_OFFLINE) setNegativeButton(R.string.share_records) { _, _ -> chooseSampleSharing() }
+                    }
                     .setNeutralButton(R.string.export_csv) { _, _ -> exportDataToCsv() }
                     .show()
             }
@@ -430,15 +513,14 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun exportDataToCsv() {
-        HeadUpRepository.getAllRecordsAsCsv(this) { csvString ->
+        HeadUpRepository.exportRecords(this, ::showStorageError) { file ->
             runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
                 try {
-                    val file = File(cacheDir, "Heads Up_Data_${System.currentTimeMillis()}.csv")
-                    file.writeText(csvString)
                     val uri = FileProvider.getUriForFile(this, "$packageName.provider", file)
                     val intent = Intent(Intent.ACTION_SEND).apply {
                         type = "text/csv"
-                        putExtra(Intent.EXTRA_SUBJECT, "Heads Up Posture Data Export")
+                        putExtra(Intent.EXTRA_SUBJECT, getString(R.string.app_name))
                         putExtra(Intent.EXTRA_STREAM, uri)
                         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                     }
@@ -463,9 +545,13 @@ class MainActivity : AppCompatActivity() {
             .setPositiveButton(R.string.reset_data_confirm) { _, _ ->
                 MonitoringSessionRecorder.stop(MonitoringMode.OFF)
                 stopService(Intent(this, HeadUpService::class.java))
-                HeadUpRepository.resetAllData(this)
-                updateGuardButton()
-                Toast.makeText(this, R.string.reset_data_complete, Toast.LENGTH_SHORT).show()
+                HeadUpRepository.stopMonitoring(this)
+                HeadUpRepository.resetCurrentAccount(this) { success ->
+                    if (success) {
+                        updateGuardButton()
+                        Toast.makeText(this, R.string.reset_data_complete, Toast.LENGTH_SHORT).show()
+                    } else showStorageError()
+                }
             }
             .setNegativeButton(android.R.string.cancel, null)
             .show()
@@ -519,11 +605,19 @@ class MainActivity : AppCompatActivity() {
             notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
             return
         }
-        startActivity(
-            Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
-                putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
-            },
-        )
+        openAppNotifications()
+    }
+
+    private fun openAppNotifications() {
+        val details = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))
+        val notifications = if (Build.VERSION.SDK_INT >= 26)
+            Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+        else details
+        try {
+            startActivity(notifications)
+        } catch (_: android.content.ActivityNotFoundException) {
+            startActivity(details)
+        }
     }
 
     private fun checkAndPromptOverlayPermission() {
@@ -547,6 +641,16 @@ class MainActivity : AppCompatActivity() {
                 Uri.parse("package:$packageName"),
             ),
         )
+    }
+
+    override fun onStart() {
+        super.onStart()
+        LiveSharing.attach(this)
+    }
+
+    override fun onStop() {
+        LiveSharing.detach(this)
+        super.onStop()
     }
 
     override fun onResume() {

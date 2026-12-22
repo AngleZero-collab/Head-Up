@@ -157,8 +157,12 @@ async def upload_posture_aggregates(
 ) -> ReportsSyncResponse:
     inserted = 0
     for item in payload.aggregates:
+        scoped_key = str(uuid.uuid5(current_user.id, item.idempotency_key))
         replay = await session.scalar(
-            select(PostureAggregate.id).where(PostureAggregate.idempotency_key == item.idempotency_key)
+            select(PostureAggregate.id).where(
+                PostureAggregate.user_id == current_user.id,
+                PostureAggregate.idempotency_key.in_([item.idempotency_key, scoped_key]),
+            )
         )
         if replay is not None:
             continue
@@ -170,6 +174,7 @@ async def upload_posture_aggregates(
             )
         )
         values = item.model_dump()
+        values["idempotency_key"] = scoped_key
         values["client_aggregate_id"] = values.pop("aggregate_id")
         values["posture_score"] = posture_score(item.green_seconds, item.yellow_seconds, item.red_seconds)
         values["challenge_points"] = server_challenge_points(item)

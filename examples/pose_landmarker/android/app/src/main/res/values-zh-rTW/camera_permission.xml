@@ -1,0 +1,13 @@
+<resources>
+    <string name="camera_access_title">使用相機掃描姿勢</string>
+    <string name="camera_access_purpose">相機會估算頭部傾斜、肩膀平衡與螢幕距離。影像只在這台裝置上即時分析，不會儲存或上傳。</string>
+    <string name="camera_access_local">啟動監控後，姿勢數據與監控時間會保存在這台裝置上，用於個人圖表及姿勢提醒。</string>
+    <string name="camera_access_sync">啟動監控後，App 會記錄姿勢與監控時間，用於圖表和提醒。登入後摘要會自動同步至伺服器，你可以另行選擇是否向管理員分享明細或即時數據。</string>
+    <string name="camera_access_background">如果你啟動監控，切換到其他 App 時，前置相機仍會繼續運作。點選畫面上方的停止按鈕即可結束監控，離開「掃描」頁即可關閉相機。</string>
+    <string name="camera_access_allow">允許使用相機</string>
+    <string name="camera_access_skip">暫不使用相機，繼續瀏覽</string>
+    <string name="camera_access_denied">尚未允許使用相機，仍可使用「挑戰」。如果系統未再詢問，請開啟應用程式設定，選擇「權限」中的「相機」。</string>
+    <string name="camera_access_retry">重新要求相機權限</string>
+    <string name="camera_access_settings">開啟應用程式設定</string>
+    <string name="camera_access_manual_settings">請從系統「設定」的「應用程式」找到本 App，再選擇「權限」中的「相機」。</string>
+</resources>

@@ -1,0 +1,75 @@
+name: headup-cloud
+services:
+  database:
+    image: postgres:16-bookworm
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: headup
+      POSTGRES_DB: headup
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?required}
+    volumes:
+      - pg:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "headup", "-d", "headup"]
+      interval: 5s
+      timeout: 4s
+      retries: 25
+  api:
+    build: .
+    restart: unless-stopped
+    read_only: true
+    tmpfs: [/tmp]
+    depends_on:
+      database:
+        condition: service_healthy
+    environment:
+      HEADUP_CLOUD: "true"
+      DATABASE_URL: "postgresql+asyncpg://headup:${POSTGRES_PASSWORD:?required}@database/headup"
+      SECRET_KEY: ${SECRET_KEY:?required}
+      BACKUP_ENCRYPTION_KEY: ${BACKUP_ENCRYPTION_KEY:?required}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      SMTP_HOST: ${SMTP_HOST:?required}
+      SMTP_PORT: "${SMTP_PORT:-587}"
+      SMTP_SSL: "${SMTP_SSL:-false}"
+      SMTP_USERNAME: ${SMTP_USERNAME:?required}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:?required}
+      SMTP_FROM: ${SMTP_FROM:?required}
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://localhost:8000/health',timeout=3)"]
+      interval: 20s
+      timeout: 5s
+      retries: 6
+  https:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    environment:
+      HEADUP_DOMAIN: ${HEADUP_DOMAIN:?required}
+    ports: ["80:80", "443:443"]
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - certificates:/data
+      - caddyconfig:/config
+  backups:
+    build:
+      context: .
+      dockerfile: Dockerfile.backup
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    environment:
+      PGHOST: database
+      PGUSER: headup
+      PGDATABASE: headup
+      PGPASSWORD: ${POSTGRES_PASSWORD:?required}
+      BACKUP_RECIPIENT: ${BACKUP_RECIPIENT:?required}
+    volumes:
+      - ./private-dumps:/backups
+volumes:
+  pg:
+  certificates:
+  caddyconfig:

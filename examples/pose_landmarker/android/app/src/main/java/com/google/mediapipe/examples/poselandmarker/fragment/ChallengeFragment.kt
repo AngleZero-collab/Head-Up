@@ -16,6 +16,11 @@ import androidx.core.animation.doOnEnd
 import androidx.core.content.ContextCompat
 import androidx.navigation.fragment.findNavController
 import androidx.fragment.app.Fragment
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import com.google.mediapipe.examples.poselandmarker.HeadUpRepository
 import com.google.mediapipe.examples.poselandmarker.HeadUpUiState
 import com.google.mediapipe.examples.poselandmarker.PetInteraction
@@ -50,6 +55,14 @@ class ChallengeFragment : Fragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         hatchUi = ChallengeHatchUi(binding.hatchPanel)
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                while (true) {
+                    hatchUi?.refreshProgress()
+                    delay(60_000L)
+                }
+            }
+        }
         binding.rehabEntry.setOnClickListener { findNavController().navigate(R.id.rehab_fragment) }
         setupDragonOrb()
         binding.claimMaintainButton.setOnClickListener { claimGoodPostureReward() }

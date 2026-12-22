@@ -1,6 +1,13 @@
 __pycache__/
 *.py[cod]
 .env
+.env.cloud*
+private-dumps/
+*.age
+*.key
+*.pem
+*.p12
+*.keystore
 .venv/
 *.db
 *.db-*

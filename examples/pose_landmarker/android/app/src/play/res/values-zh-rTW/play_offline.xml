@@ -1,0 +1,24 @@
+<resources>
+    <string name="app_name">Head Up</string>
+    <string name="guard_start">開始監控</string>
+    <string name="guard_stop">停止監控</string>
+    <string name="guard_stopped">已停止姿勢監控。</string>
+    <string name="guard_started">已開始姿勢監控。</string>
+    <string name="observation_started">已開始記錄。</string>
+    <string name="settings_reset_data">重設本機資料</string>
+    <string name="reset_data_title">重設本機資料？</string>
+    <string name="reset_data_message">將永久清除此手機的姿勢紀錄、校準、偏好設定、課程紀錄、任務與寵物進度。已匯出的檔案副本不受影響。</string>
+    <string name="reset_data_complete">已重設本機資料。</string>
+    <string name="history_empty">尚無活動紀錄。</string>
+    <string name="shop_eye_time_detail">休息片刻，補充寵物能量。</string>
+    <string name="reward_redemption">寵物獎勵</string>
+    <string name="notification_permission_granted">Head Up 通知已啟用</string>
+    <string name="notification_guard_title">Head Up 背景監控</string>
+    <string name="notification_monitoring_title">Head Up · %1$s</string>
+    <string name="notification_channel_name">Head Up 姿勢監控</string>
+    <string name="overlay_permission_message">允許 Head Up 在其他 App 上方顯示自選的姿勢提醒。</string>
+    <string name="insight_collecting_desc">開始監控後，即可累積每日姿勢趨勢。</string>
+    <string name="posture_status_safe">姿勢良好，繼續保持！</string>
+    <string name="rehab_cdr_caution">一般肩頸課程不直接適用於 CDR 術後患者，請先向醫療團隊確認活動限制。本頁不要求提供手術日期或症狀，閱讀紀錄僅保存在手機上。</string>
+    <string name="guardian_neck_step_2">適時改變姿勢，讓手臂有支撐，再調整螢幕高度。若疼痛加劇、暈眩、麻木或無力，停止並尋求醫療建議。</string>
+</resources>

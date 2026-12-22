@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Head Up · 成員數據中心</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/dashboard/dashboard.css">
+<script defer src="/dashboard/preview.js"></script>
+<script defer src="/dashboard/live.js"></script>
+<script defer src="/dashboard/dashboard.js"></script>
+</head>
+<body>
+<main id="gate">
+  <div class="signin">
+    <div class="brand"></div>
+    <div class="cover">
+      <div class="eyebrow">MEMBER ANALYTICS</div>
+      <h1>成員數據中心</h1>
+      <p>從團隊趨勢，看見每位成員的姿勢變化。</p>
+      <div id="illustration" aria-hidden="true"></div>
+    </div>
+    <form id="login">
+      <h2>管理員登入</h2>
+      <p>使用系統管理員或家庭管理員帳號</p>
+      <label>電子信箱<input type="email" name="email" required autocomplete="username" placeholder="name@example.com"></label>
+      <label>密碼<input type="password" name="password" required autocomplete="current-password" placeholder="輸入密碼"></label>
+      <div id="loginError" role="alert"></div>
+      <button class="primary">登入數據中心</button>
+      <button type="button" id="forgot" class="link">忘記密碼？</button>
+      <button type="button" id="preview">使用範例資料預覽</button>
+      <details><summary>首次使用</summary>雲端管理員請使用部署時設定的信箱。家庭管理員可使用 App 帳號登入。若使用本機版，可執行「開啟數據中心.cmd」建立首位系統管理員。</details>
+    </form>
+  </div>
+</main>
+<div id="shell" hidden>
+ <aside>
+   <div class="brand"></div>
+   <div class="eyebrow">工作區</div>
+   <nav aria-label="工作區">
+     <button data-page="overview" data-icon="grid">數據總覽</button>
+     <button data-page="live" data-icon="signal">即時監控</button>
+     <button data-page="members" data-icon="group">成員名冊</button>
+     <button data-page="records" data-icon="list">紀錄查詢</button>
+   </nav>
+   <div class="bottom">
+     <button id="guide" data-icon="help">資料說明</button>
+     <div class="account"><span class="avatar" id="initial"></span><div><b id="identity"></b><small id="role"></small></div>
+       <button id="logout" data-icon="logout" aria-label="登出" title="登出"></button></div>
+   </div>
+ </aside>
+ <main class="workspace">
+   <header><div class="crumb">成員數據中心<span> / </span><strong id="crumb"></strong></div>
+     <div class="row"><span id="connection"></span><small id="updated"></small><button data-icon="refresh" id="refresh" aria-label="重新整理" title="重新整理"></button></div>
+   </header>
+   <section class="content">
+     <div class="toolbar">
+       <div><button class="link" id="back" hidden>← 返回</button><h1 id="heading"></h1><div id="subhead"></div></div>
+       <div class="controls">
+         <div class="seg" id="ranges"><button data-range="1">今天</button><button data-range="7">近 7 天</button><button data-range="30">近 30 天</button><button data-range="all">全部</button></div>
+         <button data-icon="calendar" id="dates">自訂</button>
+         <button data-icon="download" class="primary" id="export">匯出 CSV</button>
+       </div>
+     </div>
+     <div id="notice" role="status"></div>
+     <div id="presence"></div>
+     <div id="board"></div>
+   </section>
+ </main>
+</div>
+<dialog id="modal"><div class="row"><h2 id="dialogTitle"></h2><button id="close" aria-label="關閉" data-icon="close"></button></div><div id="dialogBody"></div></dialog>
+<div id="snack" role="status" hidden></div>
+</body></html>

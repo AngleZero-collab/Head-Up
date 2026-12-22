@@ -1,0 +1,21 @@
+<resources>
+    <string name="verify_email">驗證電子信箱</string>
+    <string name="mail_forgot_password">忘記密碼？</string>
+    <string name="mail_verify_after_register">註冊成功。請到設定驗證信箱，以便日後找回密碼。</string>
+    <string name="mail_change_address">驗證新信箱</string>
+    <string name="mail_send">寄送驗證碼</string>
+    <string name="mail_code">8 位數驗證碼</string>
+    <string name="mail_new_password">新密碼（8 至 128 個字元）</string>
+    <string name="mail_repeat_password">再次輸入新密碼</string>
+    <string name="mail_verify_hint">請按「寄送驗證碼」，並在 10 分鐘內輸入收到的驗證碼。</string>
+    <string name="mail_recovery_hint">如果這個信箱已通過驗證，按下寄送後將會收到重設碼。請於 10 分鐘內輸入，重設後所有裝置需重新登入。</string>
+    <string name="mail_sent">已申請寄送。請檢查收件匣及垃圾郵件，於 10 分鐘內輸入驗證碼。</string>
+    <string name="mail_verify">確認驗證</string>
+    <string name="mail_reset">重設密碼</string>
+    <string name="mail_verified">電子信箱已驗證。</string>
+    <string name="mail_unavailable">後端尚未設定郵件服務，請聯絡管理員。</string>
+    <string name="mail_problem">無法完成申請，請確認網路後重試。</string>
+    <string name="mail_invalid_code">驗證碼無效或已過期，請確認信箱與最新的 8 位數驗證碼。</string>
+    <string name="mail_wait">請至少間隔 1 分鐘再試。每小時最多申請 5 次。</string>
+    <string name="mail_new_password_saved">密碼已重設，請使用新密碼登入。</string>
+</resources>

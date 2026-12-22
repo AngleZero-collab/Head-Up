@@ -1,7 +1,7 @@
 import uuid
 from datetime import date
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field, model_validator
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, SecretStr, model_validator
 from typing import Literal
 
 
@@ -36,12 +36,31 @@ class UserRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 
+class MyAccountUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    email: EmailStr | None = Field(default=None, max_length=255)
+    display_name: str | None = Field(default=None, min_length=1, max_length=100)
+    current_password: SecretStr | None = Field(default=None, max_length=128)
+    password: SecretStr | None = Field(default=None, min_length=8, max_length=128)
+
+    @model_validator(mode="after")
+    def validate_changes(self):
+        if not (self.email or self.password or (self.display_name or "").strip()):
+            raise ValueError("Provide at least one change")
+        if self.display_name is not None and not self.display_name.strip():
+            raise ValueError("Display name cannot be blank")
+        if (self.email or self.password) and not self.current_password:
+            raise ValueError("Current password required")
+        return self
+
+
 class UserUpdate(BaseModel):
     email: EmailStr | None = None
     password: str | None = Field(default=None, min_length=8, max_length=128)
     display_name: str | None = Field(default=None, min_length=1, max_length=100)
-    subscription_tier: str | None = Field(default=None, min_length=1, max_length=32)
-    role: str | None = Field(default=None, min_length=1, max_length=32)
+    subscription_tier: SubscriptionTier | None = None
+    role: UserRole | None = None
     family_id: uuid.UUID | None = None
 
 
@@ -134,6 +153,10 @@ class DailyReportCreate(BaseModel):
     pet_exp: int = Field(default=0, ge=0)
 
 
+class DailyReportUpload(DailyReportCreate):
+    batch_id: uuid.UUID | None = None
+
+
 class DailyReportRead(DailyReportCreate):
     id: uuid.UUID
     user_id: uuid.UUID
@@ -170,6 +193,7 @@ class RecordsSyncResponse(ReportsSyncResponse):
 
 
 class TokenResponse(BaseModel):
+    refresh_token: str | None = None
     access_token: str
     token_type: str = "bearer"
     expires_in: int

@@ -21,6 +21,8 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         Index(value = ["timestampMs"]),
         Index(value = ["isSynced", "timestampMs"]),
         Index(value = ["isFeatureSynced", "timestampMs"]),
+        Index(value = ["userId", "timestampMs"]),
+        Index(value = ["userId", "isSynced", "timestampMs"]),
     ],
 )
 data class PostureRecordEntity(
@@ -51,23 +53,29 @@ interface PostureRecordDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     fun insert(record: PostureRecordEntity)
 
-    @Query("SELECT * FROM posture_records WHERE timestampMs >= :fromMs AND timestampMs < :toMs ORDER BY timestampMs ASC")
-    fun recordsBetween(fromMs: Long, toMs: Long): List<PostureRecordEntity>
+    @Query("SELECT * FROM posture_records WHERE userId = :userId AND timestampMs >= :fromMs AND timestampMs < :toMs ORDER BY timestampMs, id")
+    fun recordsBetween(userId: String, fromMs: Long, toMs: Long): List<PostureRecordEntity>
 
-    @Query("SELECT * FROM posture_records WHERE isSynced = 0 ORDER BY timestampMs ASC LIMIT :limit")
-    fun unsyncedRecords(limit: Int): List<PostureRecordEntity>
+    @Query("SELECT * FROM posture_records WHERE userId = :userId AND isSynced = 0 ORDER BY timestampMs, id LIMIT :limit")
+    fun unsyncedRecords(userId: String, limit: Int): List<PostureRecordEntity>
 
-    @Query("SELECT COUNT(*) FROM posture_records WHERE isSynced = 0")
-    fun unsyncedCount(): Int
+    @Query("SELECT COUNT(*) FROM posture_records WHERE userId = :userId")
+    fun count(userId: String): Int
 
-    @Query("UPDATE posture_records SET isSynced = 1, syncedAtMs = :syncedAtMs WHERE id IN (:ids)")
-    fun markSynced(ids: List<Long>, syncedAtMs: Long)
+    @Query("SELECT * FROM posture_records WHERE userId = :userId AND (timestampMs > :afterMs OR (timestampMs = :afterMs AND id > :afterId)) ORDER BY timestampMs, id LIMIT 500")
+    fun exportPage(userId: String, afterMs: Long, afterId: Long): List<PostureRecordEntity>
 
-    @Query("DELETE FROM posture_records")
-    fun deleteAll()
+    @Query("SELECT COUNT(*) FROM posture_records WHERE userId = :userId AND isSynced = 0")
+    fun unsyncedCount(userId: String): Int
 
-    @Query("DELETE FROM posture_records WHERE timestampMs < :cutoffMs AND isSynced = 1")
-    fun deleteOlderThan(cutoffMs: Long)
+    @Query("UPDATE posture_records SET isSynced = 1, syncedAtMs = :syncedAtMs WHERE userId = :userId AND id IN (:ids)")
+    fun markSynced(userId: String, ids: List<Long>, syncedAtMs: Long)
+
+    @Query("DELETE FROM posture_records WHERE userId = :userId")
+    fun deleteForUser(userId: String)
+
+    @Query("DELETE FROM posture_records WHERE userId = :userId AND timestampMs < :cutoffMs AND isSynced = 1")
+    fun deleteOlderThan(userId: String, cutoffMs: Long)
 }
 
 @Database(
@@ -83,12 +91,25 @@ interface PostureRecordDao {
         LeaderboardCacheEntity::class,
         SyncQueueEntity::class,
     ],
-    version = 5,
+    version = 6,
     exportSchema = false,
 )
 abstract class PostureDatabase : RoomDatabase() {
     abstract fun postureRecordDao(): PostureRecordDao
     abstract fun monitoringDao(): MonitoringDao
+
+    fun resetUser(userId: String) = runInTransaction {
+        postureRecordDao().deleteForUser(userId)
+        monitoringDao().run {
+            deleteWindows(userId)
+            deleteReminders(userId)
+            deleteSessions(userId)
+            deleteAggregates(userId)
+            deleteEducationProfiles(userId)
+            deleteEnrollments(userId)
+            deleteLeaderboardCache(userId)
+        }
+    }
 
     companion object {
         private const val DATABASE_NAME = "headup-posture.db"
@@ -161,6 +182,13 @@ abstract class PostureDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_posture_records_userId_timestampMs ON posture_records(userId, timestampMs)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_posture_records_userId_isSynced_timestampMs ON posture_records(userId, isSynced, timestampMs)")
+            }
+        }
+
         fun getInstance(context: Context): PostureDatabase = instance ?: synchronized(this) {
             instance ?: buildDatabase(context.applicationContext).also { instance = it }
         }
@@ -170,7 +198,7 @@ abstract class PostureDatabase : RoomDatabase() {
         private fun buildDatabase(context: Context): PostureDatabase =
             Room.databaseBuilder(context, PostureDatabase::class.java, DATABASE_NAME)
                 .openHelperFactory(HeadUpDatabasePassphrase.createSupportFactory(context, DATABASE_NAME))
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
                 .build()
     }
 }

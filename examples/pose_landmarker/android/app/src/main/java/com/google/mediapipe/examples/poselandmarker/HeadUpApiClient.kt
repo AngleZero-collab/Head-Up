@@ -27,6 +27,14 @@ data class RegisterRequest(
     @SerializedName("family_name") val familyName: String? = null,
 )
 
+data class AccountChanges(
+    @SerializedName("display_name") val displayName: String? = null,
+    val email: String? = null,
+    @SerializedName("current_password") val currentPassword: String? = null,
+    val password: String? = null,
+    @SerializedName("email_code") val emailCode: String? = null,
+)
+
 data class GuestLoginRequest(
     @SerializedName("device_id") val deviceId: String,
 )
@@ -42,6 +50,7 @@ data class UserResponse(
 
 data class TokenResponse(
     @SerializedName("access_token") val accessToken: String,
+    @SerializedName("refresh_token") val refreshToken: String? = null,
     @SerializedName("token_type") val tokenType: String,
     @SerializedName("expires_in") val expiresIn: Int,
     @SerializedName("user_id") val userId: String,
@@ -132,6 +141,7 @@ data class FamilyDashboardResponse(
 )
 
 data class DailyReportSyncRequest(
+    @SerializedName("batch_id") val batchId: String,
     @SerializedName("record_date") val recordDate: String,
     @SerializedName("slouch_count") val slouchCount: Int,
     @SerializedName("ai_intercept_rate") val aiInterceptRate: Float,
@@ -232,10 +242,62 @@ data class GuardInsightResponse(
 )
 
 interface HeadUpApiService {
+    @POST("api/v1/auth/refresh")
+    suspend fun renewSession(@Body renewal: Renewal): Response<TokenResponse>
+
+    @POST("api/v1/auth/logout")
+    suspend fun revokeGrant(@Body renewal: Renewal): Response<Unit>
+
+    @PUT("api/v1/live/sharing")
+    suspend fun enableLive(@Body consent: LiveConsent): Response<LiveGrant>
+
+    @DELETE("api/v1/live/sharing")
+    suspend fun disableLive(): Response<Unit>
+
+    @POST("api/v1/live/pulse")
+    suspend fun publishLive(@Body pulse: LivePulse): Response<Unit>
+
+    @GET("api/v1/auth/email/status")
+    suspend fun emailStatus(): EmailStatus
+
+    @POST("api/v1/auth/email/request")
+    suspend fun requestVerification(@Body request: MailTarget)
+
+    @POST("api/v1/auth/email/verify")
+    suspend fun verifyEmail(@Body request: VerificationCode)
+
+    @POST("api/v1/auth/password/request")
+    suspend fun requestRecovery(@Body request: MailTarget)
+
+    @POST("api/v1/auth/password/reset")
+    suspend fun resetPassword(@Body request: NewPassword)
+
+    @GET("api/v1/backups")
+    suspend fun backupHead(): SaveStatus
+
+    @PUT("api/v1/backups/chunks/{digest}")
+    suspend fun uploadBackupPart(@Path("digest") digest: String, @Body bytes: okhttp3.RequestBody): Unit
+
+    @GET("api/v1/backups/chunks/{digest}")
+    suspend fun readBackupPart(@Path("digest") digest: String): okhttp3.ResponseBody
+
+    @POST("api/v1/backups")
+    suspend fun publishBackup(@Body manifest: SaveManifest): SaveRevision
+
+    @DELETE("api/v1/backups")
+    suspend fun removeBackup(@Query("revision") revision: String?): Unit
+
+    @POST("api/v1/analytics/samples")
+    suspend fun shareSamples(@Body request: SampleShare): SyncResponse
+
+    @DELETE("api/v1/analytics/samples")
+    suspend fun revokeSamples(): Response<Unit>
+
     @POST("api/v1/auth/register")
     suspend fun register(@Body request: RegisterRequest): Response<UserResponse>
 
     @FormUrlEncoded
+    @retrofit2.http.Headers("X-HeadUp-Mobile: 1")
     @POST("api/v1/auth/login")
     suspend fun login(
         @Field("username") email: String,
@@ -247,6 +309,9 @@ interface HeadUpApiService {
 
     @GET("api/v1/family/me")
     suspend fun familyAccount(): FamilyAccountResponse
+
+    @PATCH("api/v1/users/me")
+    suspend fun updateAccount(@Body request: AccountChanges): UserResponse
 
     @POST("api/v1/family/create")
     suspend fun createFamily(@Body request: FamilyCreateRequest): FamilyAccountResponse
@@ -316,42 +381,39 @@ interface HeadUpApiService {
 }
 
 object HeadUpApiClient {
-    @Volatile
-    private var authenticatedService: HeadUpApiService? = null
-
     val service: HeadUpApiService by lazy {
         createService()
     }
 
-    fun authenticatedService(context: Context): HeadUpApiService =
-        authenticatedService ?: synchronized(this) {
-            authenticatedService ?: createService {
-                HeadUpAuthStore.accessToken(context.applicationContext)
-            }.also { authenticatedService = it }
-        }
+    fun authenticatedService(
+        context: Context,
+        session: HeadUpAuthStore.Session? = HeadUpAuthStore.session(context),
+    ): HeadUpApiService = createService(context.applicationContext, session)
 
-    private fun createService(tokenProvider: (() -> String?)? = null): HeadUpApiService {
+    private val baseClient by lazy {
         val logging = HttpLoggingInterceptor().apply {
             level = if (BuildConfig.DEBUG) HttpLoggingInterceptor.Level.BASIC else HttpLoggingInterceptor.Level.NONE
         }
-        val client = OkHttpClient.Builder()
+        OkHttpClient.Builder()
             .connectTimeout(15, TimeUnit.SECONDS)
             .readTimeout(30, TimeUnit.SECONDS)
             .writeTimeout(30, TimeUnit.SECONDS)
-            .addInterceptor { chain ->
-                val token = tokenProvider?.invoke()
-                val request = if (token.isNullOrBlank()) {
-                    chain.request()
-                } else {
-                    chain.request()
-                        .newBuilder()
-                        .header("Authorization", "Bearer $token")
-                        .build()
-                }
-                chain.proceed(request)
-            }
             .addInterceptor(logging)
             .build()
+    }
+
+    private fun createService(context: Context? = null, session: HeadUpAuthStore.Session? = null): HeadUpApiService {
+        val client = if (context == null) baseClient else baseClient.newBuilder()
+            .addInterceptor { chain ->
+                if (session == null || HeadUpAuthStore.session(context) != session) {
+                    throw java.io.IOException("Session no longer active")
+                }
+                val request = chain.request().newBuilder()
+                    .header("Authorization", "Bearer ${session.token}").build()
+                chain.proceed(request).also { response ->
+                    if (response.code == 401) HeadUpAuthStore.expireIfCurrent(context, session.token)
+                }
+            }.build()
 
         return Retrofit.Builder()
             .baseUrl(BuildConfig.HEADUP_API_BASE_URL)

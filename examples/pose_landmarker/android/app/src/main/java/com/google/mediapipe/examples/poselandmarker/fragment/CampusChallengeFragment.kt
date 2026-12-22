@@ -69,8 +69,20 @@ class CampusChallengeFragment : Fragment() {
         spinner.adapter = ArrayAdapter(requireContext(), android.R.layout.simple_spinner_dropdown_item, labels)
     }
 
-    private fun loadProfileAndData() {
+    private fun withLocalData(block: suspend () -> Unit) {
         viewLifecycleOwner.lifecycleScope.launch {
+            try {
+                block()
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                _binding?.leaderboardStatus?.setText(R.string.account_storage_error)
+            }
+        }
+    }
+
+    private fun loadProfileAndData() {
+        withLocalData {
             profile = CampusChallengeRepository.educationProfile(requireContext())
             selectedSchool = CampusChallengeRepository.school(requireContext(), profile?.schoolId)
             renderProfile()
@@ -83,7 +95,7 @@ class CampusChallengeFragment : Fragment() {
         val entity = LeaderboardEntityType.entries[binding.entitySpinner.selectedItemPosition.coerceAtLeast(0)]
         val scope = LeaderboardScopeType.entries[binding.scopeSpinner.selectedItemPosition.coerceAtLeast(0)]
         binding.leaderboardStatus.setText(R.string.leaderboard_loading)
-        viewLifecycleOwner.lifecycleScope.launch {
+        withLocalData {
             val summary = CampusChallengeRepository.challengeSummary(requireContext(), period)
             renderSummary(summary)
             val result = CampusChallengeRepository.leaderboard(requireContext(), entity, scope, period, profile)
@@ -188,7 +200,7 @@ class CampusChallengeFragment : Fragment() {
                 return@setOnClickListener
             }
             schoolStatus.setText(R.string.school_searching)
-            viewLifecycleOwner.lifecycleScope.launch {
+            withLocalData {
                 val schools = CampusChallengeRepository.searchSchools(
                     requireContext(),
                     STAGES[stage.selectedItemPosition],
@@ -247,7 +259,7 @@ class CampusChallengeFragment : Fragment() {
                     parentConsentStatus = if (consent.isChecked) "GRANTED" else "PENDING",
                     updatedAtMs = System.currentTimeMillis(),
                 )
-                viewLifecycleOwner.lifecycleScope.launch {
+                withLocalData {
                     val result = CampusChallengeRepository.saveEducationProfile(requireContext(), next)
                     profile = next.copy(isSynced = result.isSuccess && HeadUpAuthStore.isSignedIn(requireContext()))
                     renderProfile()

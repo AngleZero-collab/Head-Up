@@ -1,0 +1,25 @@
+<resources>
+    <string name="cloud_settings">Cloud and account</string>
+    <string name="cloud_login">Sign in to a registered account first.</string>
+    <string name="cloud_wait">Connecting…</string>
+    <string name="cloud_error">Could not finish. Check your connection and try again.</string>
+    <string name="cloud_verify">Verify your email first.</string>
+    <string name="cloud_conflict">Cloud save changed. Review and restore it before backing up.</string>
+    <string name="cloud_start">Enable live sharing</string>
+    <string name="cloud_stop">Stop live sharing</string>
+    <string name="cloud_save">Backup and restore</string>
+    <string name="cloud_live_notice">While the app or monitoring service is active, share status, monitored time, posture, angles and distance about every 8 seconds with system and current family managers. No images. This replaces the previous sharing device. Stop at any time.</string>
+    <string name="cloud_stop_notice">Stop sending live readings and remove live status. Summaries and separately shared samples stay available.</string>
+    <string name="cloud_done">Done</string>
+    <string name="cloud_empty">No cloud save yet</string>
+    <string name="cloud_latest">%1$s %2$s · Records %3$d</string>
+    <string name="cloud_upload">Back up now</string>
+    <string name="cloud_disable">Turn off automatic backup</string>
+    <string name="cloud_auto">Turn on automatic backup</string>
+    <string name="cloud_restore">Restore to this phone</string>
+    <string name="cloud_remove">Delete cloud save</string>
+    <string name="cloud_restore_notice">Merge this account’s history, inventory and courses. Cloud pet state, equipment and coins replace local values. Stop monitoring first.</string>
+    <string name="cloud_remove_notice">Delete the cloud backup and disable automatic backup here. Local data, synced summaries and shared samples remain.</string>
+    <string name="cloud_disable_notice">Stop scheduled backups here and keep the existing cloud save.</string>
+    <string name="cloud_notice">Store posture and monitoring history, courses, hatches, pet, inventory, campus settings and progress for this account. No camera images or passwords. When enabled, backups run about every six hours when network and battery permit.</string>
+</resources>

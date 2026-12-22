@@ -24,9 +24,9 @@
 
         <TextView android:id="@+id/egg_requirement" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/hatch_diamond_requirement" android:textColor="@color/headup_text_primary" android:textSize="14sp" android:layout_marginTop="8dp" android:gravity="center" />
 
-        <ProgressBar android:id="@+id/egg_progress" style="?android:attr/progressBarStyleHorizontal" android:layout_width="match_parent" android:layout_height="8dp" android:layout_marginTop="16dp" android:max="100" android:progress="68" android:progressDrawable="@drawable/progress_headup" />
+        <ProgressBar android:id="@+id/egg_progress" style="?android:attr/progressBarStyleHorizontal" android:layout_width="match_parent" android:layout_height="8dp" android:layout_marginTop="16dp" android:max="100" android:progressDrawable="@drawable/progress_headup" />
 
-        <TextView android:id="@+id/egg_progress_label" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/hatch_diamond_progress" android:textColor="@color/headup_text_primary" android:textSize="12sp" android:layout_marginTop="8dp" />
+        <TextView android:id="@+id/egg_progress_label" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/hatch_loading" android:textColor="@color/headup_text_primary" android:textSize="12sp" android:layout_marginTop="8dp" />
 
         <TextView android:id="@+id/egg_rates" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/hatch_rates_pending" android:textColor="@color/headup_text_primary" android:textSize="14sp" android:layout_marginTop="8dp" />
 
@@ -39,6 +39,11 @@
         </HorizontalScrollView>
 
         <TextView android:id="@+id/hatch_hint" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/hatch_hint" android:textColor="@color/headup_text_primary" android:textSize="12sp" android:layout_marginTop="8dp" />
+
+        <Button android:id="@+id/hatch_history_button" style="?android:attr/borderlessButtonStyle"
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:minHeight="48dp" android:layout_marginTop="8dp" android:textAllCaps="false"
+            android:text="@string/hatch_history" android:textColor="@color/headup_primary" />
 
         <LinearLayout android:id="@+id/hatch_result_panel" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:visibility="gone" android:layout_marginTop="16dp">
 

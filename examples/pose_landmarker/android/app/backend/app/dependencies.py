@@ -22,15 +22,30 @@ async def get_current_user(
         headers={"WWW-Authenticate": "Bearer"},
     )
     try:
-        user_id = uuid.UUID(decode_access_token(token))
+        subject, version = decode_access_token(token)
+        user_id = uuid.UUID(subject)
     except (ValueError, TypeError) as exc:
         raise credentials_error from exc
 
     result = await session.execute(select(User).where(User.id == user_id))
     user = result.scalar_one_or_none()
-    if user is None:
+    if user is None or user.session_version != version:
         raise credentials_error
     return user
+
+
+async def get_cloud_user(
+    current_user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_db_session),
+) -> User:
+    from app.config import get_settings
+    if current_user.role == "guest":
+        raise HTTPException(403, "Registered account required")
+    if get_settings().cloud_mode:
+        from app.api.v1.mail_auth import is_verified
+        if not await is_verified(session, current_user):
+            raise HTTPException(403, "Verify your email first")
+    return current_user
 
 
 async def get_current_admin_user(
@@ -59,3 +74,10 @@ async def get_current_family_manager(
         status_code=status.HTTP_403_FORBIDDEN,
         detail="Family manager privileges required",
     )
+
+
+async def dashboard_viewer(
+    viewer: User = Depends(get_current_family_manager),
+    _: User = Depends(get_cloud_user),
+) -> User:
+    return viewer

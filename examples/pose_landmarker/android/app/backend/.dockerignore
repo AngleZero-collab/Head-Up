@@ -1,4 +1,11 @@
 .env
+.env.*
+private-dumps/
+*.age
+*.key
+*.pem
+*.p12
+*.keystore
 .venv
 __pycache__/
 *.py[cod]

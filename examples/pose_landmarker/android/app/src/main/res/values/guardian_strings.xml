@@ -12,7 +12,7 @@
     <string name="guardian_spine_reminder">Relax your shoulders and bring the screen closer to eye level with your arms supported. Avoid forcing your neck into position.</string>
     <string name="guardian_preview_note">Tap to read a reminder. Automatic zoom, edge ripples, floating prompts and vibration are not enabled.</string>
     <string name="guardian_preview">View reminder</string>
-    <string name="guardian_routine_note">Set aside about 3 minutes at your own pace. Reading guidance only: no countdown, exercise verification or completion record. Stop if uncomfortable.</string>
+    <string name="guardian_routine_note">Allow about 3 minutes at your own pace. Practice is self-reported. Stop if uncomfortable.</string>
     <string name="guardian_start">Open relaxation guide</string>
     <string name="guardian_vision_routine">Vision Guardian · End-of-day break</string>
     <string name="guardian_spine_routine">Spine Guardian · End-of-day relaxation</string>

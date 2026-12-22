@@ -1,0 +1,21 @@
+<resources>
+    <string name="verify_email">Verify email</string>
+    <string name="mail_forgot_password">Forgot password?</string>
+    <string name="mail_verify_after_register">Registered. Verify your email in Settings to enable password recovery.</string>
+    <string name="mail_change_address">Verify new email</string>
+    <string name="mail_send">Send verification code</string>
+    <string name="mail_code">8-digit code</string>
+    <string name="mail_new_password">New password (8–128 characters)</string>
+    <string name="mail_repeat_password">Repeat new password</string>
+    <string name="mail_verify_hint">Request a code and enter it here within 10 minutes.</string>
+    <string name="mail_recovery_hint">If your email is verified, you will receive a reset code. Enter it within 10 minutes. All devices must sign in again after a reset.</string>
+    <string name="mail_sent">Code requested. Check your inbox and spam folder. Codes expire after 10 minutes.</string>
+    <string name="mail_verify">Verify</string>
+    <string name="mail_reset">Reset password</string>
+    <string name="mail_verified">Email verified.</string>
+    <string name="mail_unavailable">Email delivery is unavailable. Contact the administrator.</string>
+    <string name="mail_problem">Unable to complete this request. Check your connection and try again.</string>
+    <string name="mail_invalid_code">Code invalid or expired. Check the address and latest 8-digit code.</string>
+    <string name="mail_wait">Wait at least a minute before requesting another code. Up to 5 requests per hour.</string>
+    <string name="mail_new_password_saved">Password reset. Sign in with your new password.</string>
+</resources>

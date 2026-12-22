@@ -1,0 +1,122 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/bg_headup_screen"
+    android:fillViewport="true">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="vertical"
+        android:padding="24dp">
+
+        <ImageView
+            android:layout_width="56dp"
+            android:layout_height="56dp"
+            android:background="@drawable/bg_headup_icon_button"
+            android:importantForAccessibility="no"
+            android:padding="12dp"
+            android:src="@drawable/ic_scan_headup"
+            app:tint="@color/headup_primary" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:text="@string/camera_access_title"
+            android:textColor="@color/headup_text_primary"
+            android:textSize="26sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:lineSpacingExtra="4dp"
+            android:text="@string/camera_access_purpose"
+            android:textColor="@color/headup_text_secondary"
+            android:textSize="16sp" />
+
+        <TextView
+            android:id="@+id/data_use"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:lineSpacingExtra="4dp"
+            android:textColor="@color/headup_text_secondary"
+            android:textSize="16sp" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="18dp"
+            android:background="@drawable/bg_headup_card_strong"
+            android:lineSpacingExtra="4dp"
+            android:padding="16dp"
+            android:text="@string/camera_access_background"
+            android:textColor="@color/headup_text_primary"
+            android:textSize="16sp" />
+
+        <Button
+            android:id="@+id/read_privacy"
+            style="@style/Widget.MaterialComponents.Button.TextButton"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:minHeight="48dp"
+            android:text="@string/play_privacy"
+            android:textAllCaps="false"
+            android:textColor="@color/headup_primary"
+            android:visibility="gone" />
+
+        <TextView
+            android:id="@+id/denied_notice"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:accessibilityLiveRegion="polite"
+            android:text="@string/camera_access_denied"
+            android:textColor="@color/headup_warning"
+            android:textSize="15sp"
+            android:visibility="gone" />
+
+        <Button
+            android:id="@+id/request_camera"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="20dp"
+            android:backgroundTint="@color/headup_primary"
+            android:minHeight="56dp"
+            android:text="@string/camera_access_allow"
+            android:textAllCaps="false"
+            android:textColor="@color/headup_bg_top"
+            android:textSize="16sp" />
+
+        <Button
+            android:id="@+id/open_app_settings"
+            style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:minHeight="52dp"
+            android:text="@string/camera_access_settings"
+            android:textAllCaps="false"
+            android:textColor="@color/headup_primary"
+            android:visibility="gone"
+            app:strokeColor="@color/headup_primary" />
+
+        <Button
+            android:id="@+id/skip_camera"
+            style="@style/Widget.MaterialComponents.Button.TextButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:minHeight="52dp"
+            android:text="@string/camera_access_skip"
+            android:textAllCaps="false"
+            android:textColor="@color/headup_text_primary"
+            android:textSize="16sp" />
+    </LinearLayout>
+</ScrollView>

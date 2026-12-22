@@ -34,6 +34,10 @@ object CampusChallengeRepository {
     suspend fun saveEducationProfile(context: Context, profile: EducationProfileEntity): Result<Unit> =
         withContext(Dispatchers.IO) {
             val appContext = context.applicationContext
+            val session = HeadUpAuthStore.session(appContext)
+            if (profile.userId != HeadUpAuthStore.currentUserId(appContext)) {
+                return@withContext Result.failure(IllegalStateException("Account changed"))
+            }
             val dao = PostureDatabase.getInstance(appContext).monitoringDao()
             dao.upsertEducationProfile(profile.copy(isSynced = false))
             HeadUpRepository.setLeaderboardOptIn(appContext, profile.leaderboardOptIn)
@@ -46,9 +50,9 @@ object CampusChallengeRepository {
                     updatedAtMs = System.currentTimeMillis(),
                 ),
             )
-            if (!HeadUpAuthStore.isSignedIn(appContext)) return@withContext Result.success(Unit)
+            if (session == null || session.userId != profile.userId) return@withContext Result.success(Unit)
             runCatching {
-                val response = HeadUpApiClient.authenticatedService(appContext).updateEducationProfile(
+                val response = HeadUpApiClient.authenticatedService(appContext, session).updateEducationProfile(
                     EducationProfileRequest(
                         countryCode = profile.countryCode,
                         schoolId = profile.schoolId,
@@ -142,11 +146,13 @@ object CampusChallengeRepository {
     ): CachedLeaderboardResult = withContext(Dispatchers.IO) {
         val appContext = context.applicationContext
         val dao = PostureDatabase.getInstance(appContext).monitoringDao()
-        val key = listOf(entityType.name, scopeType.name, period.name, profile?.schoolId, profile?.gradeCode)
+        val session = HeadUpAuthStore.session(appContext)
+        val owner = session?.userId ?: HeadUpAuthStore.currentUserId(appContext)
+        val key = listOf(owner, entityType.name, scopeType.name, period.name, profile?.schoolId, profile?.gradeCode)
             .joinToString("|")
-        if (HeadUpAuthStore.isSignedIn(appContext)) {
+        if (session != null && (profile == null || profile.userId == owner)) {
             runCatching {
-                HeadUpApiClient.authenticatedService(appContext).campusLeaderboard(
+                HeadUpApiClient.authenticatedService(appContext, session).campusLeaderboard(
                     entityType = entityType.name,
                     scopeType = scopeType.name,
                     period = period.name,

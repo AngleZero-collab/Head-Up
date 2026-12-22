@@ -197,6 +197,8 @@ object MonitoringSessionRecorder {
     @Synchronized
     fun activeMode(): MonitoringMode? = active?.session?.mode?.let(MonitoringMode::valueOf)
 
+    fun afterPendingWrites(action: () -> Unit) = executor.execute(action)
+
     private fun record(state: ScoredPostureState, confidence: Float, elapsedRealtimeMs: Long) {
         val current = active ?: return
         if (!current.initialized) return

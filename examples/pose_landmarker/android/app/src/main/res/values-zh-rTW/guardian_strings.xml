@@ -12,7 +12,7 @@
     <string name="guardian_spine_reminder">放鬆肩膀，讓手臂有支撐，再把螢幕提高至接近視線高度；不要勉強扳正頸部。</string>
     <string name="guardian_preview_note">點選按鈕查看提醒。自動縮放、邊緣波紋、懸浮提醒與震動均未啟用。</string>
     <string name="guardian_preview">查看提醒</string>
-    <string name="guardian_routine_note">可預留約 3 分鐘，依舒適節奏閱讀與休息。沒有倒數、動作驗證或完成紀錄；不舒服就停止。</string>
+    <string name="guardian_routine_note">可預留約 3 分鐘，依舒適節奏閱讀與休息。練習完成後可以自行記錄，感到不適就停止。</string>
     <string name="guardian_start">開啟放鬆導引</string>
     <string name="guardian_vision_routine">眼睛的守護・日末休息</string>
     <string name="guardian_spine_routine">頸椎的守護・日末放鬆</string>

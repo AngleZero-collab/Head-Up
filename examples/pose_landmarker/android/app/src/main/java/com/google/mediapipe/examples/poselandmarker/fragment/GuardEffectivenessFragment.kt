@@ -62,7 +62,8 @@ class GuardEffectivenessFragment : Fragment() {
             activity?.runOnUiThread {
                 if (_binding == null) return@runOnUiThread
                 currentReport = report
-                render(report)
+                if (report == null) binding.comparisonStatus.setText(R.string.account_storage_error)
+                else render(report)
             }
         }
     }

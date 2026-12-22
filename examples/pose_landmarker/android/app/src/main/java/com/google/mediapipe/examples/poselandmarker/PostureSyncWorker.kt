@@ -13,10 +13,13 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
+import java.util.UUID
 import java.util.concurrent.TimeUnit
 
 class PostureSyncWorker(
@@ -24,70 +27,56 @@ class PostureSyncWorker(
     workerParameters: WorkerParameters,
 ) : CoroutineWorker(appContext, workerParameters) {
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
+        syncLock.withLock { syncPending() }
+    }
+
+    private suspend fun syncPending(): Result {
         try {
+            // A scheduled worker must never log a user in or upload another account's data.
+            val session = HeadUpAuthStore.freshSession(applicationContext)
+                ?: return if (HeadUpAuthStore.grant(applicationContext) == null) Result.success() else Result.retry()
+            val userId = session.userId
             val database = PostureDatabase.getInstance(applicationContext)
             val dao = database.postureRecordDao()
             val monitoringDao = database.monitoringDao()
-            val pending = dao.unsyncedRecords(SYNC_BATCH_LIMIT)
-            val pendingAggregates = monitoringDao.unsyncedAggregates(AGGREGATE_BATCH_LIMIT)
-            if (pending.isEmpty() && pendingAggregates.isEmpty()) return@withContext Result.success()
+            val pendingAggregates = monitoringDao.unsyncedAggregates(userId, AGGREGATE_BATCH_LIMIT)
 
-            if (!ensureSyncToken()) {
-                return@withContext Result.retry()
-            }
-            val service = HeadUpApiClient.authenticatedService(applicationContext)
+            val service = HeadUpApiClient.authenticatedService(applicationContext, session)
             if (pendingAggregates.isNotEmpty()) {
                 val aggregateResponse = service.syncPostureAggregates(
                     PostureAggregateBatchRequest(pendingAggregates.map { it.toUpload() }),
                 )
                 if (aggregateResponse.isSuccessful) {
                     monitoringDao.markAggregatesSynced(
-                        pendingAggregates.map { it.aggregateId },
+                        userId, pendingAggregates.map { it.idempotencyKey },
                         System.currentTimeMillis(),
                     )
                 } else if (aggregateResponse.code() in 500..599 || aggregateResponse.code() == 429) {
-                    return@withContext Result.retry()
+                    return Result.retry()
                 } else {
-                    return@withContext Result.failure()
+                    return Result.failure()
                 }
             }
 
-            val payload = pending.toDailySyncPayload()
-            if (payload.isNotEmpty()) {
+            repeat(MAX_BATCHES) {
+                val pending = dao.unsyncedRecords(userId, SYNC_BATCH_LIMIT)
+                if (pending.isEmpty()) return Result.success()
+                val payload = pending.toDailySyncPayload()
                 val response = service.syncDailyReports(payload)
                 if (response.isSuccessful) {
-                    dao.markSynced(pending.map { it.id }, System.currentTimeMillis())
+                    dao.markSynced(userId, pending.map { it.id }, System.currentTimeMillis())
                 } else if (response.code() in 500..599 || response.code() == 429) {
-                    return@withContext Result.retry()
+                    return Result.retry()
                 } else {
-                    return@withContext Result.failure()
+                    return Result.failure()
                 }
             }
-            Result.success()
+            return if (dao.unsyncedCount(userId) == 0) Result.success() else Result.retry()
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
         } catch (_: Exception) {
             Log.w(TAG, "Posture sync failed; WorkManager will retry later.")
-            Result.retry()
-        }
-    }
-
-    private suspend fun ensureSyncToken(): Boolean {
-        if (!HeadUpAuthStore.accessToken(applicationContext).isNullOrBlank()) return true
-
-        return try {
-            val token = HeadUpApiClient.service.guest(
-                GuestLoginRequest(HeadUpAuthStore.deviceUserId(applicationContext)),
-            )
-            HeadUpAuthStore.saveSession(
-                applicationContext,
-                token.accessToken,
-                token.userId,
-                token.subscriptionTier,
-                token.role,
-            )
-            true
-        } catch (error: Exception) {
-            Log.w(TAG, "Unable to create backend guest session for posture sync.", error)
-            false
+            return Result.retry()
         }
     }
 
@@ -98,6 +87,9 @@ class PostureSyncWorker(
                 val rapidFalls = records.count { it.isRapidFall }
                 val denominator = maxOf(dangerEvents, rapidFalls, 1)
                 DailyReportSyncRequest(
+                    batchId = UUID.nameUUIDFromBytes(
+                        records.joinToString("|") { "${it.id}:${it.timestampMs}" }.toByteArray(),
+                    ).toString(),
                     recordDate = recordDate,
                     slouchCount = dangerEvents,
                     aiInterceptRate = (rapidFalls.toFloat() / denominator.toFloat()).coerceIn(0f, 1f),
@@ -148,7 +140,9 @@ class PostureSyncWorker(
 
     companion object {
         private const val TAG = "PostureSyncWorker"
-        private const val SYNC_BATCH_LIMIT = 1_000
+        private val syncLock = Mutex()
+        private const val MAX_BATCHES = 20
+        private const val SYNC_BATCH_LIMIT = 900
         private const val AGGREGATE_BATCH_LIMIT = 100
         private val DATE_FORMAT = object : ThreadLocal<SimpleDateFormat>() {
             override fun initialValue(): SimpleDateFormat =
@@ -163,10 +157,17 @@ object PostureSyncScheduler {
     private const val PERIODIC_WORK_NAME = "headup-posture-sync"
     private const val ONE_TIME_WORK_NAME = "headup-posture-sync-now"
 
-    private val syncConstraints = Constraints.Builder()
-        .setRequiredNetworkType(NetworkType.UNMETERED)
-        .setRequiresBatteryNotLow(true)
-        .build()
+    // ADB reverse reaches the local development server even without Wi-Fi.
+    internal fun syncNetworkType(debug: Boolean, apiBaseUrl: String): NetworkType =
+        if (debug && apiBaseUrl == "http://127.0.0.1:8000/") NetworkType.NOT_REQUIRED
+        else NetworkType.UNMETERED
+
+    private val syncConstraints by lazy {
+        Constraints.Builder()
+            .setRequiredNetworkType(syncNetworkType(BuildConfig.DEBUG, BuildConfig.HEADUP_API_BASE_URL))
+            .setRequiresBatteryNotLow(true)
+            .build()
+    }
 
     fun schedulePeriodic(context: Context) {
         val request = PeriodicWorkRequestBuilder<PostureSyncWorker>(6, TimeUnit.HOURS)
@@ -175,7 +176,7 @@ object PostureSyncScheduler {
             .build()
         WorkManager.getInstance(context.applicationContext).enqueueUniquePeriodicWork(
             PERIODIC_WORK_NAME,
-            ExistingPeriodicWorkPolicy.KEEP,
+            ExistingPeriodicWorkPolicy.UPDATE,
             request,
         )
     }

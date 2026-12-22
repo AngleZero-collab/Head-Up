@@ -119,24 +119,18 @@ class CameraFragment : Fragment(), PoseLandmarkerHelper.LandmarkerListener, Sens
             viewReady = true
             maybeStartCamera()
         }
-
-        backgroundExecutor.execute {
-            poseLandmarkerHelper = createPoseLandmarkerHelper()
-            helperReady = true
-            activity?.runOnUiThread { maybeStartCamera() }
-        }
     }
 
     override fun onResume() {
         super.onResume()
         binding.connectionsSwitch.isChecked = HeadUpRepository.arePoseConnectionsEnabled(requireContext())
-        setupSensors()
         if (!PermissionsFragment.hasPermissions(requireContext())) {
-            Navigation.findNavController(requireActivity(), R.id.fragment_container)
-                .navigate(R.id.action_camera_to_permissions)
+            val nav = Navigation.findNavController(requireActivity(), R.id.fragment_container)
+            if (nav.currentDestination?.id == R.id.camera_fragment) nav.navigate(R.id.action_camera_to_permissions)
             return
         }
 
+        setupSensors()
         HeadUpRepository.setForegroundScanActive(requireContext(), true)
         pendingCalibrationRequest = HeadUpRepository.consumeCalibrationRequest(requireContext())
         ownershipToken = CameraOwnership.claim(CameraOwnership.Owner.FOREGROUND_SCAN)

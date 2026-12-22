@@ -1,0 +1,24 @@
+<resources>
+    <string name="app_name">Head Up</string>
+    <string name="guard_start">Start monitoring</string>
+    <string name="guard_stop">Stop monitoring</string>
+    <string name="guard_stopped">Monitoring stopped.</string>
+    <string name="guard_started">Monitoring started.</string>
+    <string name="observation_started">Recording started.</string>
+    <string name="settings_reset_data">Reset local data</string>
+    <string name="reset_data_title">Reset local data?</string>
+    <string name="reset_data_message">This deletes posture records, calibration, preferences, course history, tasks and pet progress on this phone. Exported copies are not affected.</string>
+    <string name="reset_data_complete">Local data reset.</string>
+    <string name="history_empty">No activities yet.</string>
+    <string name="shop_eye_time_detail">Rest and replenish your pet’s energy.</string>
+    <string name="reward_redemption">Pet rewards</string>
+    <string name="notification_permission_granted">Head Up notifications enabled</string>
+    <string name="notification_guard_title">Head Up monitoring</string>
+    <string name="notification_monitoring_title">Head Up · %1$s</string>
+    <string name="notification_channel_name">Head Up posture monitoring</string>
+    <string name="overlay_permission_message">Show optional Head Up reminders over other apps.</string>
+    <string name="insight_collecting_desc">Start monitoring to build your daily trend.</string>
+    <string name="posture_status_safe">Good posture. Keep it up!</string>
+    <string name="rehab_cdr_caution">General neck exercises may not be suitable after CDR. Ask your care team about restrictions. This page does not ask for your surgery date or symptoms. Reading history stays on this phone.</string>
+    <string name="guardian_neck_step_2">Change position and bring the screen to a comfortable height with your arms supported. Stop for increasing pain, dizziness, numbness or weakness and seek advice.</string>
+</resources>

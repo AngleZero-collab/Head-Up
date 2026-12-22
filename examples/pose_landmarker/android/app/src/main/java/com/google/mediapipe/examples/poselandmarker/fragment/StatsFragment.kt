@@ -16,6 +16,7 @@ import androidx.lifecycle.lifecycleScope
 import com.google.mediapipe.examples.poselandmarker.orientationFeedbackRes
 import androidx.navigation.fragment.findNavController
 import com.google.mediapipe.examples.poselandmarker.FamilyAccountResponse
+import com.google.mediapipe.examples.poselandmarker.BuildConfig
 import com.google.mediapipe.examples.poselandmarker.FamilyAccessPolicy
 import com.google.mediapipe.examples.poselandmarker.FamilyCreateRequest
 import com.google.mediapipe.examples.poselandmarker.FamilyDashboardResponse
@@ -29,6 +30,8 @@ import com.google.mediapipe.examples.poselandmarker.HeadUpAuthStore
 import com.google.mediapipe.examples.poselandmarker.HeadUpRepository
 import com.google.mediapipe.examples.poselandmarker.HeadUpTask
 import com.google.mediapipe.examples.poselandmarker.HeadUpUiState
+import com.google.mediapipe.examples.poselandmarker.MainActivity
+import com.google.mediapipe.examples.poselandmarker.showAccountEditor
 import com.google.mediapipe.examples.poselandmarker.InsightLevel
 import com.google.mediapipe.examples.poselandmarker.PostureDashboard
 import com.google.mediapipe.examples.poselandmarker.PostureInsight
@@ -46,7 +49,7 @@ import java.util.Locale
 class StatsFragment : Fragment() {
     private var _binding: FragmentStatsBinding? = null
     private val binding get() = _binding!!
-    private var latestState = HeadUpUiState()
+    private var latestDashboard = PostureDashboard()
     private var latestFamilyAccount: FamilyAccountResponse? = null
 
     override fun onCreateView(
@@ -60,22 +63,48 @@ class StatsFragment : Fragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
-        setupAccountControls()
         binding.guardEffectivenessButton.setOnClickListener {
             findNavController().navigate(R.id.action_stats_to_guard_effectiveness)
         }
-        binding.campusChallengeButton.setOnClickListener {
-            findNavController().navigate(R.id.action_stats_to_campus_challenge)
+        if (BuildConfig.PLAY_OFFLINE) {
+            binding.accountPlanCard.visibility = View.GONE
+            binding.familyManagementSection.visibility = View.GONE
+            binding.campusChallengeButton.visibility = View.GONE
+        } else {
+            setupAccountControls()
+            binding.campusChallengeButton.setOnClickListener {
+                findNavController().navigate(R.id.action_stats_to_campus_challenge)
+            }
+            renderLocalAccount()
         }
-        renderLocalAccount()
         render(HeadUpRepository.currentState(requireContext()))
+        latestDashboard = HeadUpRepository.observeDashboard().value ?: PostureDashboard()
+        renderSelectedDashboard()
         HeadUpRepository.observeState().observe(viewLifecycleOwner) { render(it) }
-        HeadUpRepository.observeDashboard().observe(viewLifecycleOwner) { renderDashboard(it) }
+        HeadUpRepository.observeDashboard().observe(viewLifecycleOwner) {
+            latestDashboard = it
+            renderSelectedDashboard()
+        }
         HeadUpRepository.refreshDashboard(requireContext())
+        HeadUpRepository.observeDatabaseError().observe(viewLifecycleOwner) { renderSelectedDashboard() }
+        if (BuildConfig.PLAY_OFFLINE) return
+        requireActivity().supportFragmentManager.setFragmentResultListener("account_changed", viewLifecycleOwner) { _, _ ->
+            latestFamilyAccount = null
+            renderLocalAccount()
+            refreshFamilyAccount()
+        }
         refreshFamilyAccount()
     }
 
     private fun setupAccountControls() {
+        binding.manageAccountButton.setOnClickListener {
+            val host = requireActivity() as MainActivity
+            if (HeadUpAuthStore.isSignedIn(host) && HeadUpAuthStore.role(host) != "guest") {
+                host.showAccountEditor()
+            } else {
+                host.showAccountDialog()
+            }
+        }
         binding.familyCreateButton.setOnClickListener { showCreateFamilyDialog() }
         binding.familyJoinButton.setOnClickListener { showJoinFamilyDialog() }
         binding.familyRefreshButton.setOnClickListener { refreshFamilyAccount(showToast = true) }
@@ -90,12 +119,17 @@ class StatsFragment : Fragment() {
         val plan = HeadUpAuthStore.subscriptionTier(context)
         val role = HeadUpAuthStore.role(context)
         val signedIn = HeadUpAuthStore.isSignedIn(context)
+        binding.manageAccountButton.setText(if (signedIn && role != "guest") R.string.account_edit else R.string.account_switch)
         binding.accountPlanTitle.text = getString(R.string.account_management)
         binding.accountPlanBadge.text = planLabel(plan)
         binding.accountIdentityTitle.text = label
         binding.accountPlanDetail.text = getString(R.string.account_plan_role_format, roleLabel(role))
         binding.accountPermissionText.text = getString(
-            if (signedIn) R.string.account_personal_permission else R.string.account_quick_use_permission,
+            when {
+                HeadUpAuthStore.needsLogin(context) -> R.string.account_expired
+                signedIn -> R.string.account_personal_permission
+                else -> R.string.account_quick_use_permission
+            },
         )
         binding.familyCreateButton.visibility = if (signedIn && plan != "family" && role != "guest") View.VISIBLE else View.GONE
         binding.familyJoinButton.visibility = if (signedIn && plan != "family" && role != "guest") View.VISIBLE else View.GONE
@@ -127,6 +161,7 @@ class StatsFragment : Fragment() {
                     account.currentUser.role,
                     account.currentUser.displayName,
                     account.currentUser.familyId,
+                    account.currentUser.email.takeUnless { account.role == "guest" },
                 )
                 val dashboard = service.familyDashboard()
                 val leaderboard = service.familyLeaderboard()
@@ -136,6 +171,8 @@ class StatsFragment : Fragment() {
                     Toast.makeText(requireContext(), R.string.family_refreshed, Toast.LENGTH_SHORT).show()
                 }
             } catch (error: Exception) {
+                if (_binding == null || error is kotlinx.coroutines.CancellationException) return@launch
+                if (!HeadUpAuthStore.isSignedIn(appContext)) latestFamilyAccount = null
                 if (latestFamilyAccount == null) renderLocalAccount()
                 if (showToast) {
                     Toast.makeText(
@@ -553,7 +590,6 @@ class StatsFragment : Fragment() {
     }
 
     private fun render(state: HeadUpUiState) {
-        latestState = state
         val zoneColor = ContextCompat.getColor(requireContext(), state.metrics.zone.colorRes())
         binding.currentAngleValue.text = "${state.metrics.angleDegrees}\u00B0"
         binding.currentAngleValue.setTextColor(zoneColor)
@@ -566,6 +602,22 @@ class StatsFragment : Fragment() {
             bindTask(row, task, getString(titles[index]))
             row.root.setOnClickListener { handleTaskClick(task) }
         }
+    }
+
+    private fun renderSelectedDashboard() {
+        val usePresetData = !BuildConfig.PLAY_OFFLINE && StatsPresetData.shouldUsePreset(latestDashboard)
+        binding.statsDataSourceLabel.setText(
+            if (usePresetData) R.string.stats_source_preset else R.string.stats_source_records,
+        )
+        binding.statsDataSourceNote.setText(
+            when {
+                HeadUpRepository.observeDatabaseError().value == true -> R.string.account_storage_error
+                BuildConfig.PLAY_OFFLINE && !StatsPresetData.hasRecords(latestDashboard) -> R.string.play_empty_stats
+                usePresetData -> R.string.stats_preset_note
+                else -> R.string.stats_records_note
+            },
+        )
+        renderDashboard(if (usePresetData) StatsPresetData.dashboard() else latestDashboard)
     }
 
     private fun renderDashboard(dashboard: PostureDashboard) {
